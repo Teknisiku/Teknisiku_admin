@@ -1,4 +1,4 @@
-<h1>Daftar User Teknisiku</h1>
+<h1>Daftar selamat datang {{ $users[0]['nama'] ?? 'Admin' }}</h1>
 <table border="1">
     <thead>
         <tr>
