@@ -7,6 +7,24 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Middleware untuk cek Token
+const authenticateToken = async (req, res, next) => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1]; // Ambil string setelah "Bearer "
+
+  if (!token) return res.status(401).json({ message: 'Token hilang!' });
+
+  // Minta Supabase verifikasi token ini
+  const { data: { user }, error } = await supabase.auth.getUser(token);
+
+  if (error || !user) {
+    return res.status(403).json({ message: 'Token tidak valid atau kadaluarsa!' });
+  }
+
+  req.user = user; // Simpan data user ke request
+  next(); // Lanjut ke rute berikutnya
+};
+
 // 1. Validasi ENV agar tidak crash diam-diam
 if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
     console.error("❌ ERROR: Variabel .env belum lengkap!");
@@ -47,7 +65,7 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 // Route Fetch Profiles
-app.get('/api/admin/profiles', async (req, res) => {
+app.get('/api/admin/profiles', authenticateToken, async (req, res) => {
   try {
     const { data, error } = await supabase.from('profiles').select('*');
     if (error) throw error;
