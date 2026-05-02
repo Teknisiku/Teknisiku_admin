@@ -15,9 +15,9 @@ Project **TeknisiKu** menggunakan arsitektur _Hybrid_:
 
 Pastikan perangkat kamu sudah terinstall:
 
-*   **PHP:** minimal versi **8.2** (Rekomendasi 8.3).
+*   **PHP:** minimal versi **8.3.30**
 *   **Composer:** Versi terbaru untuk paket PHP.
-*   **Node.js:** minimal versi **18.x** (LTS).
+*   **Node.js:** minimal versi **22.22.2** (LTS).
 *   **NPM:** Bawaan Node.js.
 *   **Database Lokal:** SQLite atau MySQL (untuk manajemen session Laravel).
 
