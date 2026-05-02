@@ -1,5 +1,9 @@
 <h1>Daftar selamat datang {{ $users[0]['nama'] ?? 'Admin' }}</h1>
 <table border="1">
+    <form action="{{ route('logout') }}" method="POST">
+    @csrf
+    <button type="submit">Logout</button>
+</form>
     <thead>
         <tr>
             <th>Nama</th>
