@@ -7,10 +7,12 @@ app.use(express.json());
 // Import Route
 const authRoutes = require('./api/auth');
 const userRoutes = require('./api/users');
+const deviceRoutes = require('./api/devices');
 
 // Gunakan Route
 app.use('/api/auth', authRoutes);  // Semua di auth.js akan diawali /api/auth
 app.use('/api/admin', userRoutes); // Semua di users.js akan diawali /api/admin
+app.use('/api/perangkat', deviceRoutes);
 
 app.listen(3000, () => {
     console.log('🚀 Gateway Teknisiku Berjalan Modular di Port 3000');

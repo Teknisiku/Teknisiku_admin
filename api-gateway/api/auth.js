@@ -10,7 +10,16 @@ const supabase = createClient(
 
 /**
  * ROUTE: Login User
- * URL: POST /api/auth/login
+ * METHOD: POST
+ * URL: /api/auth/login
+ *
+ * FORMAT JSON BODY (Copy-paste ke Postman):
+ * {
+ *   "email": "user@example.com",
+ *   "password": "password123"
+ * }
+ *
+ * NOTE: Ambil 'access_token' dari response untuk digunakan di Header rute lain!
  */
 router.post('/login', async (req, res) => {
     try {
@@ -36,8 +45,16 @@ router.post('/login', async (req, res) => {
 });
 
 /**
- * ROUTE: Sign Up / Registrasi User Baru
- * URL: POST /api/auth/register
+ * ROUTE: Register User Baru
+ * METHOD: POST
+ * URL: /api/auth/register
+ *
+ * FORMAT JSON BODY:
+ * {
+ *   "email": "user_baru@gmail.com",
+ *   "password": "password123",
+ *   "nama": "Nama Lengkap User"
+ * }
  */
 router.post('/register', async (req, res) => {
     try {
@@ -70,7 +87,9 @@ router.post('/register', async (req, res) => {
 
 /**
  * ROUTE: Logout
- * URL: POST /api/auth/logout
+ * METHOD: POST
+ * URL: /api/auth/logout
+ * Deskripsi: Menghapus session di sisi Supabase.
  */
 router.post('/logout', async (req, res) => {
     const { error } = await supabase.auth.signOut();
