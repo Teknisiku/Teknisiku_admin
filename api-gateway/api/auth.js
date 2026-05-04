@@ -1,100 +1,88 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const { createClient } = require('@supabase/supabase-js');
+const { createClient } = require("@supabase/supabase-js");
+const path = require("path");
 
-// Inisialisasi Supabase menggunakan variable environment
+// Pastikan .env dimuat sebelum createClient
+require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
+
+console.log("--- DEBUG ENV ---");
+console.log("URL:", process.env.SUPABASE_URL);
+console.log("KEY LENGTH:", process.env.SUPABASE_SERVICE_ROLE_KEY ? process.env.SUPABASE_SERVICE_ROLE_KEY.length : "KOSONG");
+console.log("-----------------");
+
 const supabase = createClient(
-    process.env.SUPABASE_URL,
-    process.env.SUPABASE_SERVICE_ROLE_KEY
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY // Pakai ini, jangan ANON_KEY
 );
 
-/**
- * ROUTE: Login User
- * METHOD: POST
- * URL: /api/auth/login
- *
- * FORMAT JSON BODY (Copy-paste ke Postman):
- * {
- *   "email": "user@example.com",
- *   "password": "password123"
- * }
- *
- * NOTE: Ambil 'access_token' dari response untuk digunakan di Header rute lain!
- */
+// --- Login Endpoint ---
 router.post('/login', async (req, res) => {
-    try {
-        const { email, password } = req.body;
+    // 1. PASTIKAN BARIS INI ADA
+    const { email, password } = req.body;
 
-        if (!email || !password) {
-            return res.status(400).json({ message: 'Email dan password wajib diisi!' });
+    // 2. Autentikasi ke Supabase
+    const { data, error } = await supabase.auth.signInWithPassword({
+        email, // Variabel ini harus didefinisikan di atas
+        password,
+    });
+
+    if (error) return res.status(401).json({ message: error.message });
+
+    // 3. Ambil detail tambahan dari tabel pengguna
+    // Gunakan Service Role Key agar tidak terhalang RLS (seperti saran sebelumnya)
+    const { data: profile, error: profileError } = await supabase
+        .from('pengguna')
+        .select('*')
+        .eq('id_user', data.user.id)
+        .single();
+
+    if (profileError) {
+        console.error("Profil error:", profileError.message);
+    }
+
+    res.json({
+        token: data.session.access_token,
+        user: profile
+    });
+});
+
+// --- Get All Users (Admin Only) ---
+router.get("/admin/pengguna", async (req, res) => {
+    try {
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        // 1. Dapatkan user dari token (Identitas untuk RLS)
+        const {
+            data: { user },
+            error: authError,
+        } = await supabase.auth.getUser(token);
+        if (authError || !user) throw new Error("Token tidak valid");
+
+        // 2. Verifikasi Role Admin di database
+        const { data: adminCheck } = await supabase
+            .from("pengguna")
+            .select("role")
+            .eq("id_user", user.id)
+            .single();
+
+        if (adminCheck?.role !== "admin") {
+            return res
+                .status(403)
+                .json({ message: "Akses ditolak! Anda bukan admin." });
         }
 
-        // Proses autentikasi ke Supabase
-        const { data, error } = await supabase.auth.signInWithPassword({
-            email,
-            password,
-        });
+        // 3. Ambil data (Akan berhasil jika Policy RLS Admin sudah dibuat)
+        const { data: semuaPengguna, error } = await supabase
+            .from("pengguna")
+            .select("*");
 
         if (error) throw error;
-
-        // Kirim data user dan session (termasuk access_token) ke Laravel
-        res.status(200).json(data);
+        res.status(200).json(semuaPengguna);
     } catch (error) {
-        res.status(401).json({ error: error.message });
+        res.status(500).json({ message: error.message });
     }
-});
-
-/**
- * ROUTE: Register User Baru
- * METHOD: POST
- * URL: /api/auth/register
- *
- * FORMAT JSON BODY:
- * {
- *   "email": "user_baru@gmail.com",
- *   "password": "password123",
- *   "nama": "Nama Lengkap User"
- * }
- */
-router.post('/register', async (req, res) => {
-    try {
-        const { email, password, nama } = req.body;
-
-        // 1. Daftarkan akun di Supabase Auth
-        const { data: authData, error: authError } = await supabase.auth.signUp({
-            email,
-            password,
-        });
-
-        if (authError) throw authError;
-
-        // 2. Jika ada metadata tambahan (seperti nama), masukkan ke tabel 'profiles'
-        if (authData.user) {
-            const { error: profileError } = await supabase
-                .from('profiles')
-                .insert([
-                    { id: authData.user.id, nama: nama, email: email }
-                ]);
-
-            if (profileError) throw profileError;
-        }
-
-        res.status(201).json({ message: 'Registrasi berhasil!', user: authData.user });
-    } catch (error) {
-        res.status(400).json({ error: error.message });
-    }
-});
-
-/**
- * ROUTE: Logout
- * METHOD: POST
- * URL: /api/auth/logout
- * Deskripsi: Menghapus session di sisi Supabase.
- */
-router.post('/logout', async (req, res) => {
-    const { error } = await supabase.auth.signOut();
-    if (error) return res.status(500).json({ error: error.message });
-    res.json({ message: 'Berhasil logout' });
 });
 
 module.exports = router;

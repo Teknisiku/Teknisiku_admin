@@ -6,118 +6,77 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Session;
 
-/**
- * @group Authentication
- *
- * API untuk manajemen akses user TeknisiKu.
- */
 class AuthController extends Controller
 {
-    /**
-     * Tampilkan daftar user (Admin Only)
-     */
-    public function index()
+    public function index(Request $request)
     {
-        $token = session('access_token');
+        // Ambil token dari session (Web) atau Bearer (API/Scramble)
+        $token = session('access_token') ?? $request->bearerToken();
 
-        // Kirim request ke Express dengan Bearer Token
-        $response = Http::withToken($token)->get('http://localhost:3000/api/admin/profiles');
-
-        if ($response->successful()) {
-            $users = $response->json();
-        } else {
-            return redirect('/login')->withErrors(['msg' => 'Sesi habis, silakan login ulang.']);
+        if (!$token) {
+            return $request->wantsJson()
+                ? response()->json(['message' => 'Token tidak ditemukan.'], 401)
+                : redirect('/login')->withErrors(['msg' => 'Sesi habis.']);
         }
 
-        return view('admin.users', compact('users'));
+        // Pastikan URL menyertakan prefix /api/auth sesuai struktur Express
+        $response = Http::withToken($token)->get('http://localhost:3000/api/auth/admin/pengguna');
+
+        // Debugging jika gagal
+        if (!$response->successful()) {
+            return $request->wantsJson()
+                ? response()->json([
+                    'message' => 'Express menolak request',
+                    'detail' => $response->json()
+                ], $response->status())
+                : back()->withErrors(['msg' => 'Gagal memuat data pengguna.']);
+        }
+
+        $users = $response->json();
+
+        return $request->wantsJson()
+            ? response()->json($users)
+            : view('admin.users', compact('users'));
     }
 
-    /**
-     * Tampilkan halaman login (Web)
-     */
-    public function showLogin()
-    {
-        return view('auth.login');
-    }
-
-    /**
-     * Login ke sistem
-     *
-     * Endpoint ini digunakan oleh aplikasi Web maupun API (Scramble).
-     *
-     * @bodyParam email string required Example: rikoadityazaki@gmail.com
-     * @bodyParam password string required Example: r2212416
-     */
     public function login(Request $request)
     {
-        // Validasi standar Laravel (Tanpa rule 'example' di dalam array)
         $request->validate([
             'email' => 'required|email',
             'password' => 'required|string',
         ]);
 
-        $response = Http::post('http://localhost:3000/api/auth/login', [
-            'email' => $request->email,
-            'password' => $request->password
-        ]);
+        $response = Http::post('http://localhost:3000/api/auth/login', $request->all());
 
         if ($response->successful()) {
             $data = $response->json();
+            $accessToken = $data['token'] ?? null;
 
-            // Simpan data ke session Laravel
             session([
                 'admin' => $data['user'],
-                'access_token' => $data['session']['access_token']
+                'access_token' => $accessToken,
+                'is_logged_in' => true
             ]);
 
-            $request->session()->put('is_logged_in', true);
-            $request->session()->save();
-
-            // Respon otomatis untuk Scramble/API
-            if ($request->wantsJson()) {
-                return response()->json($data);
-            }
-
-            return redirect()->intended('/admin/users');
-        }
-
-        return $request->wantsJson()
-            ? response()->json(['message' => 'Gagal konek ke Gateway'], 401)
-            : back()->withErrors(['email' => 'Email atau password salah.']);
-    }
-
-    /**
-     * Registrasi User Baru
-     *
-     * @bodyParam nama string required Example: Riko Aditya
-     * @bodyParam email string required Example: riko@example.com
-     * @bodyParam password string required Example: password123
-     */
-    public function store(Request $request)
-    {
-        $request->validate([
-            'nama' => 'required|string',
-            'email' => 'required|email',
-            'password' => 'required|string|min:6',
-        ]);
-
-        $response = Http::post('http://localhost:3000/api/auth/register', $request->all());
-
-        if ($response->successful()) {
             return $request->wantsJson()
-                ? response()->json($response->json(), 201)
+                ? response()->json($data)
                 : redirect()->intended('/admin/users');
         }
 
-        return back()->withErrors(['email' => 'Pendaftaran gagal di sistem Supabase.']);
+        return $request->wantsJson()
+            ? response()->json(['message' => 'Login gagal.'], 401)
+            : back()->withErrors(['email' => 'Kredensial salah.']);
     }
 
-    /**
-     * Logout
-     */
-    public function logout()
+    public function logout(Request $request)
     {
-        Session::forget(['admin', 'access_token', 'is_logged_in']);
-        return redirect('/login');
+        // Pastikan menggunakan Auth bawaan Laravel
+        \Illuminate\Support\Facades\Auth::logout();
+
+        // Hapus session agar benar-benar bersih
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return response()->json(['message' => 'Successfully logged out']);
     }
 }

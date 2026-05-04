@@ -96,7 +96,7 @@ Aplikasi menggunakan **Bearer Token** untuk keamanan:
 2.  **Copy Token:** Ambil nilai `access_token` dari JSON response.
 3.  **Authorize di Scramble:** Klik tombol **Authorize** (ikon gembok) di pojok kanan atas UI dokumentasi, lalu paste tokennya.
 4.  **Authorize di Postman:** Klik tab **Authorization**, pilih **Bearer Token**, dan paste tokennya di sana.
-5.  **Test Endpoint:** Sekarang kamu bisa mencoba endpoint seperti `/api/admin/profiles` atau `/api/devices`.
+5.  **Test Endpoint:** Sekarang kamu bisa mencoba endpoint seperti `/api/admin/users` atau `/api/devices`.
 
 * * *
 

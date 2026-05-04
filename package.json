@@ -3,9 +3,9 @@
     "private": true,
     "type": "module",
     "scripts": {
-    "dev": "concurrently \"npm run development\" \"node api-gateway/index.js\"",
-    "development": "vite",
-    "build": "vite build"
+        "dev": "concurrently \"npm run development\" \"node api-gateway/index.js\"",
+        "development": "vite",
+        "build": "vite build"
     },
     "devDependencies": {
         "@tailwindcss/forms": "^0.5.2",
@@ -20,5 +20,8 @@
     },
     "optionalDependencies": {
         "@rolldown/binding-win32-x64-msvc": "^1.0.0-rc.17"
+    },
+    "dependencies": {
+        "dotenv": "^17.4.2"
     }
 }
