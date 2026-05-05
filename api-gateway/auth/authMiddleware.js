@@ -1,0 +1,32 @@
+const jwt = require('jsonwebtoken');
+const jwksClient = require('jwks-rsa');
+
+const client = jwksClient({
+  jwksUri: 'https://sscqrvgfszvahkexzfeh.supabase.co/auth/v1/.well-known/jwks.json'
+});
+
+function getKey(header, callback) {
+  client.getSigningKey(header.kid, function(err, key) {
+    var signingKey = key.getPublicKey();
+    callback(null, signingKey);
+  });
+}
+
+const authenticateToken = (req, res, next) => {
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1];
+
+    if (!token) return res.status(401).json({ message: 'Token missing' });
+
+    // Verifikasi otomatis pakai kunci dari URL Supabase
+    jwt.verify(token, getKey, { algorithms: ['ES256'] }, (err, user) => {
+        if (err) {
+            console.error("JWT Error:", err.message);
+            return res.status(403).json({ message: 'Token tidak valid' });
+        }
+        req.user = { id: user.sub };
+        next();
+    });
+};
+
+module.exports = authenticateToken;

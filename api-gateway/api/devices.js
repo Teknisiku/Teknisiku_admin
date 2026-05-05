@@ -1,0 +1,172 @@
+const express = require("express");
+const router = express.Router();
+const { createClient } = require("@supabase/supabase-js");
+
+const supabase = createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+);
+
+// Middleware untuk cek Admin dengan query ke tabel pengguna
+const isAdmin = async (req, res, next) => {
+    try {
+        if (!req.user || !req.user.id) {
+            return res.status(401).json({ message: "Token tidak valid" });
+        }
+
+        // Ambil role langsung dari tabel public.pengguna
+        const { data: pengguna, error } = await supabase
+            .from("pengguna")
+            .select("role")
+            .eq("id_user", req.user.id) // id didapat dari middleware auth (JWT)
+            .single();
+
+        if (error || !pengguna) {
+            console.error("Error fetching role:", error);
+            return res
+                .status(403)
+                .json({ message: "User tidak ditemukan di sistem" });
+        }
+
+        console.log("Detected Role from DB:", pengguna.role);
+
+        if (pengguna.role === "admin") {
+            next(); // Lanjut jika admin
+        } else {
+            res.status(403).json({
+                message: "Akses ditolak! Khusus Admin.",
+                role_anda: pengguna.role,
+            });
+        }
+    } catch (err) {
+        res.status(500).json({
+            message: "Internal Server Error pada pengecekan role",
+        });
+    }
+};
+
+// [GET] Lihat Perangkat Saya
+router.get("/my", async (req, res) => {
+    const { data, error } = await supabase
+        .from("perangkat")
+        .select("*")
+        .eq("id_user", req.user.id);
+
+    if (error) return res.status(400).json({ error: error.message });
+    res.json(data);
+});
+
+// [GET] Semua Perangkat (Admin)
+router.get("/all", isAdmin, async (req, res) => {
+    const { data, error } = await supabase.from("perangkat").select("*"); // Sederhanakan dulu tanpa join untuk tes
+
+    if (error) return res.status(400).json({ error: error.message });
+    res.json(data || []);
+});
+
+// [GET] Detail Perangkat - PAKAI id_perangkat
+router.get("/:id", async (req, res) => {
+    const { id } = req.params;
+    const { data, error } = await supabase
+        .from("perangkat")
+        .select("*")
+        .eq("id_perangkat", id) // Sesuai gambar skema kamu
+        .single();
+
+    if (error)
+        return res.status(404).json({ error: "Perangkat tidak ditemukan" });
+    res.json(data);
+});
+
+// [POST] Tambah Perangkat
+router.post("/", async (req, res) => {
+    try {
+        const { nama, deskripsi, merk, model, serial_number } = req.body;
+
+        const { data, error } = await supabase
+            .from("perangkat")
+            .insert([
+                {
+                    id_user: req.user.id,
+                    nama,
+                    deskripsi,
+                    merk,
+                    model,
+                    serial_number,
+                    status: "Normal", // Sesuai permintaan perubahan sebelumnya
+                },
+            ])
+            .select();
+
+        if (error) throw error;
+        res.status(201).json(data[0]);
+    } catch (err) {
+        res.status(400).json({ error: err.message });
+    }
+});
+
+router.patch("/:id", async (req, res) => {
+    const { id } = req.params;
+    let updates = req.body;
+
+    // 1. Daftar status yang diizinkan oleh database (perangkat_status_check)
+    const allowedStatus = [
+        "Normal",
+        "Rusak",
+        "Menunggu pengiriman",
+        "Sedang diperbaiki",
+        "Selesai",
+    ];
+
+    // 2. Validasi: Jika ada field status, cek apakah nilainya legal
+    if (updates.status && !allowedStatus.includes(updates.status)) {
+        return res.status(400).json({
+            error: "Status tidak valid",
+            message: `Status harus salah satu dari: ${allowedStatus.join(", ")}`,
+        });
+    }
+
+    // 3. Proteksi: Jangan biarkan primary key atau timestamp diubah manual
+    delete updates.id_perangkat;
+    delete updates.created_at;
+    delete updates.updated_at;
+
+    try {
+        const { data, error } = await supabase
+            .from("perangkat")
+            .update(updates)
+            .eq("id_perangkat", id)
+            .select();
+
+        if (error) {
+            console.error("Supabase Error:", error.message);
+            return res.status(400).json({ error: error.message });
+        }
+
+        if (!data || data.length === 0) {
+            return res
+                .status(404)
+                .json({ message: "Perangkat tidak ditemukan" });
+        }
+
+        console.log(` Perangkat ${id} berhasil diupdate`);
+        res.json(data[0]);
+    } catch (err) {
+        res.status(500).json({ error: "Internal Server Error" });
+    }
+});
+
+// [DELETE] Hapus Perangkat - BARU DITAMBAHKAN
+router.delete("/:id", async (req, res) => {
+    const { id } = req.params;
+
+    const { error } = await supabase
+        .from("perangkat")
+        .delete()
+        .eq("id_perangkat", id);
+
+    if (error) return res.status(400).json({ error: error.message });
+    res.json({ message: "Perangkat berhasil dihapus" });
+});
+
+module.exports = router;
