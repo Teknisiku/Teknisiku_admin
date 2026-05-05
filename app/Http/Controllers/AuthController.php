@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Session;
+// use Illuminate\Support\Facades\Session;
 
 class AuthController extends Controller
 {
@@ -77,6 +77,12 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return response()->json(['message' => 'Successfully logged out']);
+        return redirect('/login')->with('status', 'Berhasil logout.');
+    }
+
+    public function showLogin()
+    {
+        // Pastikan kamu punya file resources/views/auth/login.blade.php
+        return view('auth.login');
     }
 }

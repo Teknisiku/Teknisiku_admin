@@ -7,37 +7,64 @@ use Illuminate\Support\Facades\Http;
 
 /**
  * @group Device Management
- *
  * API untuk mengelola perangkat laptop/hardware milik user TeknisiKu.
- * Semua request diteruskan ke Express API Gateway.
  */
 class DeviceController extends Controller
 {
+    // Mengambil URL Gateway dari .env agar dinamis
+    protected $gatewayUrl;
+
+    public function __construct()
+    {
+        $this->gatewayUrl = env('GATEWAY_URL', 'http://localhost:3000/api/perangkat');
+    }
+
     /**
-     * List Semua Perangkat Saya
-     *
-     * Mengambil daftar perangkat yang didaftarkan oleh user yang sedang login.
+     * List Semua Perangkat Saya (User)
+     * @authenticated
      */
     public function index()
     {
         $token = session('access_token');
-        $response = Http::withToken($token)->get('http://localhost:3000/api/perangkat');
+
+        try {
+            $response = Http::withToken($token)->get("{$this->gatewayUrl}/my");
+
+            if ($response->failed()) {
+                return response()->json([
+                    'message' => 'Gagal mengambil data dari Gateway',
+                    'details' => $response->json()
+                ], $response->status());
+            }
+
+            return response()->json($response->json(), $response->status());
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Gateway tidak merespon. Pastikan Express berjalan di port 3000.'
+            ], 503);
+        }
+    }
+
+    /**
+     * List Semua Perangkat (Admin Only)
+     * @authenticated
+     */
+    public function allDevices()
+    {
+        $token = session('access_token');
+        $response = Http::withToken($token)->get("{$this->gatewayUrl}/all");
 
         return response()->json($response->json(), $response->status());
     }
 
     /**
      * Tambah Perangkat Baru
-     *
-     * @bodyParam nama string required Nama perangkat. Example: Laptop Lenovo Legion
-     * @bodyParam deskripsi string Deskripsi kerusakan. Example: Keyboard mati sebagian
-     * @bodyParam merk string Merk perangkat. Example: Lenovo
-     * @bodyParam model string Seri/Model. Example: Legion 5
-     * @bodyParam serial_number string Nomor seri perangkat. Example: LNV12345678
+     * @authenticated
      */
     public function store(Request $request)
     {
-        $request->validate([
+        // Validasi ini yang membuat Scribe menampilkan input field otomatis
+        $validated = $request->validate([
             'nama' => 'required|string',
             'deskripsi' => 'nullable|string',
             'merk' => 'nullable|string',
@@ -46,27 +73,21 @@ class DeviceController extends Controller
         ]);
 
         $token = session('access_token');
-        $response = Http::withToken($token)->post('http://localhost:3000/api/perangkat', $request->all());
+        $response = Http::withToken($token)->post($this->gatewayUrl, $validated);
 
         return response()->json($response->json(), $response->status());
     }
 
-/**
+    /**
      * Update Data Perangkat
      *
-     * Gunakan ini untuk mengubah informasi perangkat atau status perbaikan.
-     *
-     * @urlParam id string required ID UUID Perangkat.
-     * @bodyParam nama string Example: Laptop Lenovo Legion (Updated)
-     * @bodyParam deskripsi string Example: Sudah dibongkar, perlu ganti switch
-     * @bodyParam merk string Example: Lenovo
-     * @bodyParam model string Example: Legion 5 Pro
-     * @bodyParam status string Status perbaikan (menunggu/proses/selesai). Example: proses
+     * @authenticated
+     * @urlParam id string required ID Perangkat (UUID). Example: 3755895b-3e4d-410b-b3ec-8dca61af07c0
      */
     public function update(Request $request, $id)
     {
-        // Pakai 'sometimes' agar user tidak wajib mengisi semua field saat update
-        $request->validate([
+        // VALIDASI INI WAJIB ADA agar Scribe memunculkan form input di dokumentasi
+        $validated = $request->validate([
             'nama' => 'sometimes|string',
             'deskripsi' => 'sometimes|string',
             'merk' => 'sometimes|string',
@@ -74,21 +95,26 @@ class DeviceController extends Controller
             'status' => 'sometimes|string',
         ]);
 
+        // Tetap gunakan trim untuk status agar tidak melanggar constraint DB
+        if (isset($validated['status'])) {
+            $validated['status'] = trim($validated['status']);
+        }
+
         $token = session('access_token');
-        $response = Http::withToken($token)->put("http://localhost:3000/api/perangkat/{$id}", $request->all());
+        $response = Http::withToken($token)->patch("{$this->gatewayUrl}/{$id}", $validated);
 
         return response()->json($response->json(), $response->status());
     }
 
     /**
      * Hapus Perangkat
-     *
-     * @urlParam id string required ID UUID Perangkat.
+     * @authenticated
+     * @urlParam id string required ID Perangkat (UUID).
      */
     public function destroy($id)
     {
         $token = session('access_token');
-        $response = Http::withToken($token)->delete("http://localhost:3000/api/perangkat/{$id}");
+        $response = Http::withToken($token)->delete("{$this->gatewayUrl}/{$id}");
 
         return response()->json($response->json(), $response->status());
     }

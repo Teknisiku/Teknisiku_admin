@@ -1,140 +1,148 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const { createClient } = require('@supabase/supabase-js');
+const { createClient } = require("@supabase/supabase-js");
 
-// Inisialisasi Supabase
-const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+const supabase = createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+);
 
-/**
- * MIDDLEWARE: Authenticate Token
- * Pastikan Header di Postman:
- * Authorization: Bearer <token_anda>
- */
-const authenticateToken = async (req, res, next) => {
-    const authHeader = req.headers['authorization'];
-    const token = authHeader && authHeader.split(' ')[1];
-    if (!token) return res.status(401).json({ message: 'Token hilang!' });
+// Middleware untuk cek Admin dengan query ke tabel pengguna
+const isAdmin = async (req, res, next) => {
+    try {
+        if (!req.user || !req.user.id) {
+            return res.status(401).json({ message: "Token tidak valid" });
+        }
 
-    const { data: { user }, error } = await supabase.auth.getUser(token);
-    if (error || !user) return res.status(403).json({ message: 'Token tidak valid!' });
+        // Ambil role langsung dari tabel public.pengguna
+        const { data: pengguna, error } = await supabase
+            .from("pengguna")
+            .select("role")
+            .eq("id_user", req.user.id) // id didapat dari middleware auth (JWT)
+            .single();
 
-    req.user = user;
-    next();
+        if (error || !pengguna) {
+            console.error("Error fetching role:", error);
+            return res
+                .status(403)
+                .json({ message: "User tidak ditemukan di sistem" });
+        }
+
+        console.log("Detected Role from DB:", pengguna.role);
+
+        if (pengguna.role === "admin") {
+            next(); // Lanjut jika admin
+        } else {
+            res.status(403).json({
+                message: "Akses ditolak! Khusus Admin.",
+                role_anda: pengguna.role,
+            });
+        }
+    } catch (err) {
+        res.status(500).json({
+            message: "Internal Server Error pada pengecekan role",
+        });
+    }
 };
 
-/**
- * ROUTE: Create New Device
- * METHOD: POST
- * URL: /api/perangkat
- *
- * FORMAT JSON BODY (Copy-paste ke Postman):
- * {
- *   "nama": "Laptop Lenovo Legion",
- *   "deskripsi": "Keyboard mati sebagian",
- *   "merk": "Lenovo",
- *   "model": "Legion 5 15ACH6H",
- *   "serial_number": "LNV12345678",
- *   "foto_perangkat": "link_foto_opsional.jpg"
- * }
- */
-router.post('/', authenticateToken, async (req, res) => {
+// [GET] Lihat Perangkat Saya
+router.get("/my", async (req, res) => {
+    const { data, error } = await supabase
+        .from("perangkat")
+        .select("*")
+        .eq("id_user", req.user.id);
+
+    if (error) return res.status(400).json({ error: error.message });
+    res.json(data);
+});
+
+// [GET] Semua Perangkat (Admin)
+router.get("/all", isAdmin, async (req, res) => {
+    const { data, error } = await supabase.from("perangkat").select("*"); // Sederhanakan dulu tanpa join untuk tes
+
+    if (error) return res.status(400).json({ error: error.message });
+    res.json(data || []);
+});
+
+// [GET] Detail Perangkat - PAKAI id_perangkat
+router.get("/:id", async (req, res) => {
+    const { id } = req.params;
+    const { data, error } = await supabase
+        .from("perangkat")
+        .select("*")
+        .eq("id_perangkat", id) // Sesuai gambar skema kamu
+        .single();
+
+    if (error)
+        return res.status(404).json({ error: "Perangkat tidak ditemukan" });
+    res.json(data);
+});
+
+// [POST] Tambah Perangkat
+router.post("/", async (req, res) => {
     try {
-        const { nama, deskripsi, merk, model, serial_number, foto_perangkat } = req.body;
+        const { nama, deskripsi, merk, model, serial_number } = req.body;
 
         const { data, error } = await supabase
-            .from('perangkat')
+            .from("perangkat")
             .insert([
                 {
-                    user_id: req.user.id, // Relasi otomatis ke user yang login
+                    id_user: req.user.id,
                     nama,
                     deskripsi,
                     merk,
                     model,
                     serial_number,
-                    foto_perangkat,
-                    status: 'menunggu'
-                }
+                    status: "Normal", // Sesuai permintaan perubahan sebelumnya
+                },
             ])
             .select();
 
         if (error) throw error;
         res.status(201).json(data[0]);
-    } catch (error) {
-        res.status(500).json({ error: error.message });
+    } catch (err) {
+        res.status(400).json({ error: err.message });
     }
 });
 
-/**
- * ROUTE: Get All My Devices
- * METHOD: GET
- * URL: /api/perangkat
- * Deskripsi: Melihat semua perangkat yang didaftarkan oleh user yang sedang login.
- */
-router.get('/', authenticateToken, async (req, res) => {
-    try {
-        const { data, error } = await supabase
-            .from('perangkat')
-            .select('*')
-            .eq('user_id', req.user.id)
-            .order('created_at', { ascending: false });
+router.patch("/:id", async (req, res) => {
+    const { id } = req.params;
+    let updates = req.body;
 
-        if (error) throw error;
-        res.json(data);
-    } catch (error) {
-        res.status(500).json({ error: error.message });
+    // Proteksi: Jangan biarkan primary key atau timestamp diubah manual
+    delete updates.id_perangkat;
+    delete updates.created_at;
+    delete updates.updated_at;
+
+    const { data, error } = await supabase
+        .from("perangkat")
+        .update(updates)
+        .eq("id_perangkat", id) //
+        .select();
+
+    if (error) {
+        console.error("Supabase Error:", error.message);
+        return res.status(400).json({ error: error.message });
     }
+
+    if (data.length === 0) {
+        return res.status(404).json({ message: "Perangkat tidak ditemukan" });
+    }
+
+    res.json(data[0]);
 });
 
-/**
- * ROUTE: Update Device Data
- * METHOD: PUT
- * URL: /api/perangkat/:id
- * Contoh: /api/perangkat/652f1e2a...
- *
- * FORMAT JSON BODY:
- * {
- *   "nama": "Laptop Lenovo Legion (Updated)",
- *   "status": "proses",
- *   "deskripsi": "Sudah dibongkar, perlu ganti switch keyboard"
- * }
- */
-router.put('/:id', authenticateToken, async (req, res) => {
-    try {
-        const { nama, deskripsi, merk, model, status } = req.body;
+// [DELETE] Hapus Perangkat - BARU DITAMBAHKAN
+router.delete("/:id", async (req, res) => {
+    const { id } = req.params;
 
-        const { data, error } = await supabase
-            .from('perangkat')
-            .update({ nama, deskripsi, merk, model, status, updated_at: new Date() })
-            .eq('id_perangkat', req.params.id)
-            .eq('user_id', req.user.id) // Pastikan hanya bisa update milik sendiri
-            .select();
+    const { error } = await supabase
+        .from("perangkat")
+        .delete()
+        .eq("id_perangkat", id);
 
-        if (error) throw error;
-        res.json(data[0]);
-    } catch (error) {
-        res.status(500).json({ error: error.message });
-    }
-});
-
-/**
- * ROUTE: Delete Device
- * METHOD: DELETE
- * URL: /api/perangkat/:id
- * Deskripsi: Menghapus perangkat secara permanen.
- */
-router.delete('/:id', authenticateToken, async (req, res) => {
-    try {
-        const { error } = await supabase
-            .from('perangkat')
-            .delete()
-            .eq('id_perangkat', req.params.id)
-            .eq('user_id', req.user.id); // Security check
-
-        if (error) throw error;
-        res.json({ message: 'Perangkat berhasil dihapus' });
-    } catch (error) {
-        res.status(500).json({ error: error.message });
-    }
+    if (error) return res.status(400).json({ error: error.message });
+    res.json({ message: "Perangkat berhasil dihapus" });
 });
 
 module.exports = router;
