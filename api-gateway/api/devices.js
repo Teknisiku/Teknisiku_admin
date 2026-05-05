@@ -109,27 +109,51 @@ router.patch("/:id", async (req, res) => {
     const { id } = req.params;
     let updates = req.body;
 
-    // Proteksi: Jangan biarkan primary key atau timestamp diubah manual
+    // 1. Daftar status yang diizinkan oleh database (perangkat_status_check)
+    const allowedStatus = [
+        "Normal",
+        "Rusak",
+        "Menunggu pengiriman",
+        "Sedang diperbaiki",
+        "Selesai",
+    ];
+
+    // 2. Validasi: Jika ada field status, cek apakah nilainya legal
+    if (updates.status && !allowedStatus.includes(updates.status)) {
+        return res.status(400).json({
+            error: "Status tidak valid",
+            message: `Status harus salah satu dari: ${allowedStatus.join(", ")}`,
+        });
+    }
+
+    // 3. Proteksi: Jangan biarkan primary key atau timestamp diubah manual
     delete updates.id_perangkat;
     delete updates.created_at;
     delete updates.updated_at;
 
-    const { data, error } = await supabase
-        .from("perangkat")
-        .update(updates)
-        .eq("id_perangkat", id) //
-        .select();
+    try {
+        const { data, error } = await supabase
+            .from("perangkat")
+            .update(updates)
+            .eq("id_perangkat", id)
+            .select();
 
-    if (error) {
-        console.error("Supabase Error:", error.message);
-        return res.status(400).json({ error: error.message });
+        if (error) {
+            console.error("Supabase Error:", error.message);
+            return res.status(400).json({ error: error.message });
+        }
+
+        if (!data || data.length === 0) {
+            return res
+                .status(404)
+                .json({ message: "Perangkat tidak ditemukan" });
+        }
+
+        console.log(` Perangkat ${id} berhasil diupdate`);
+        res.json(data[0]);
+    } catch (err) {
+        res.status(500).json({ error: "Internal Server Error" });
     }
-
-    if (data.length === 0) {
-        return res.status(404).json({ message: "Perangkat tidak ditemukan" });
-    }
-
-    res.json(data[0]);
 });
 
 // [DELETE] Hapus Perangkat - BARU DITAMBAHKAN
