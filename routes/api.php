@@ -3,7 +3,7 @@
 // use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
-// use App\Http\Controllers\UserController;
+use App\Http\Controllers\UserController;
 use App\Http\Controllers\DeviceController;
 
 Route::post('/auth/login', [AuthController::class, 'login']);
@@ -31,4 +31,15 @@ Route::prefix('perangkat')->group(function () {
 
     // Hapus perangkat
     Route::delete('/{id}', [DeviceController::class, 'destroy']);
+});
+
+// Grouping route untuk manajemen user
+Route::prefix('user')->group(function () {
+
+    // Route untuk mengambil profil (semua atau spesifik via query param ?id=)
+    Route::get('/profile', [UserController::class, 'getProfiles']);
+
+    // Route untuk mengupdate data profil
+    Route::patch('/profile', [UserController::class, 'updateProfile']);
+
 });

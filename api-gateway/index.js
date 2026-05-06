@@ -18,6 +18,7 @@ const deviceRoutes = require('./api/devices');
 app.use('/api/auth', authRoutes);  // Semua di auth.js akan diawali /api/auth
 app.use('/api/admin', authenticateToken, userRoutes); // Semua di users.js akan diawali /api/admin
 app.use('/api/perangkat', authenticateToken, deviceRoutes);
+app.use('/api/user', authenticateToken, userRoutes);
 
 // Menggunakan '0.0.0.0' agar Express menerima koneksi dari IP mana pun (termasuk emulator)
 app.listen(3000, '0.0.0.0', () => {
