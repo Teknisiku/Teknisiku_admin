@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\TeknisiController;
 
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('/auth/register', [AuthController::class, 'store']);
@@ -42,4 +43,8 @@ Route::prefix('user')->group(function () {
     // Route untuk mengupdate data profil
     Route::patch('/profile', [UserController::class, 'updateProfile']);
 
+});
+
+Route::prefix('teknisi')->group(function () {
+    Route::post('/apply', [TeknisiController::class, 'apply']); // <--- Tambahkan ini
 });
