@@ -42,9 +42,18 @@ Route::prefix('user')->group(function () {
 
     // Route untuk mengupdate data profil
     Route::patch('/profile', [UserController::class, 'updateProfile']);
-
 });
 
 Route::prefix('teknisi')->group(function () {
     Route::post('/apply', [TeknisiController::class, 'apply']); // <--- Tambahkan ini
+
+    // Route untuk mengambil semua teknisi
+    Route::get('/teknisi', [TeknisiController::class, 'index']);
+
+    // Route untuk mengambil detail teknisi berdasarkan ID
+    Route::get('/teknisi/{id}', [TeknisiController::class, 'show']);
+
+    Route::patch('/teknisi/{id}', [TeknisiController::class, 'update']);
+
+    Route::delete('/teknisi/{id}', [TeknisiController::class, 'destroy']);
 });
