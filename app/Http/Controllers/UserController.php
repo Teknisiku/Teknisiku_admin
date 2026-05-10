@@ -38,25 +38,33 @@ class UserController extends Controller
     /**
      * Update Profile
      * Mengubah nama dan foto profil user yang sedang login.
-     *
-     * @bodyParam nama string Example: Riko
-     * @bodyParam gambar_profile string Example: https://link-foto.com/foto.jpg
+     *  @bodyParam nama string required Example: Riko
+     * @bodyParam gambar_profile file required
      */
     public function updateProfile(Request $request)
     {
-        // Validasi agar input muncul di dokumentasi
+        // 1. Validasi wajib agar tombol upload muncul di Scramble
         $request->validate([
-            'nama' => 'sometimes|string|max:255',
-            'gambar_profile' => 'sometimes|string',
+            'nama' => 'required|string|max:255',
+            'gambar_profile' => 'required|file|image|mimes:jpeg,png,jpg|max:2048',
         ]);
 
-        $token = session('access_token');
+        $token = session('access_token') ?? $request->bearerToken();
         if (!$token) return response()->json(['message' => 'Unauthorized'], 401);
 
-        // Hanya kirim data yang diizinkan
-        $payload = $request->only(['nama', 'gambar_profile']);
+        // 2. Kirim ke Express menggunakan attach
+        // Gunakan post() untuk stabilitas multipart, tapi timpa methodnya jadi PATCH
+        $response = Http::withToken($token)
+            ->attach(
+                'gambar_profile',
+                file_get_contents($request->file('gambar_profile')),
+                $request->file('gambar_profile')->getClientOriginalName()
+            )
+            ->post('http://localhost:3000/api/user/profile', [
+                '_method' => 'PATCH', // Method spoofing untuk Express
+                'nama' => $request->nama,
+            ]);
 
-        $response = Http::withToken($token)->patch($this->gatewayUrl, $payload);
         return response()->json($response->json(), $response->status());
     }
 }

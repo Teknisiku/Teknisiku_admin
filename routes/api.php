@@ -44,7 +44,7 @@ Route::prefix('user')->group(function () {
     Route::get('/profile', [UserController::class, 'getProfiles']);
 
     // Route untuk mengupdate data profil
-    Route::patch('/profile', [UserController::class, 'updateProfile']);
+    Route::post('/profile', [UserController::class, 'updateProfile']);
 });
 
 Route::prefix('teknisi')->group(function () {
@@ -69,3 +69,5 @@ Route::delete('/transaksi/{id}', [TransaksiController::class, 'destroy']);
 
 Route::get('/laporan', [LaporanController::class, 'index']);
 Route::get('/laporan/{id}', [LaporanController::class, 'show']);
+Route::post('/laporan', [LaporanController::class, 'store']);
+Route::delete('/laporan/{id}', [LaporanController::class, 'destroy']);
