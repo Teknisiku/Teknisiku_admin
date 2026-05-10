@@ -7,6 +7,8 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\TeknisiController;
 use App\Http\Controllers\TransaksiController;
+use App\Http\Controllers\CabangController;
+use App\Http\Controllers\JamOperasionalController;
 
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('/auth/register', [AuthController::class, 'store']);
@@ -64,3 +66,13 @@ Route::get('/transaksi/{id}', [TransaksiController::class, 'show']);
 Route::post('/transaksi', [TransaksiController::class, 'store']);
 Route::patch('/transaksi/{id}', [TransaksiController::class, 'update']);
 Route::delete('/transaksi/{id}', [TransaksiController::class, 'destroy']);
+
+Route::get('/cabang', [CabangController::class, 'index']);
+Route::post('/cabang', [CabangController::class, 'store']);
+Route::put('/cabang/{id}', [CabangController::class, 'update']);
+Route::delete('/cabang/{id}', [CabangController::class, 'destroy']);
+
+Route::get('/jam-operasional', [JamOperasionalController::class, 'index']);
+Route::post('/jam-operasional', [JamOperasionalController::class, 'store']);
+Route::put('/jam-operasional/{id}', [JamOperasionalController::class, 'update']);
+Route::delete('/jam-operasional/{id}', [JamOperasionalController::class, 'destroy']);
