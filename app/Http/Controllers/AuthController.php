@@ -85,4 +85,43 @@ class AuthController extends Controller
         // Pastikan kamu punya file resources/views/auth/login.blade.php
         return view('auth.login');
     }
+
+    // Tambahkan di dalam class AuthController
+
+    public function updateProfile(Request $request)
+    {
+        // 1. Validasi input
+        $request->validate([
+            'image' => 'required|image|mimes:jpeg,png,jpg|max:2048',
+        ]);
+
+        // 2. Ambil token dari session atau bearer
+        $token = session('access_token') ?? $request->bearerToken();
+
+        if (!$token) {
+            return response()->json(['message' => 'Unauthenticated.'], 401);
+        }
+
+        // 3. Ambil file dari request
+        $file = $request->file('image');
+
+        // 4. Forward file ke Express API Gateway
+        // Kita gunakan attach() untuk mengirim file via multipart/form-data
+        $response = Http::withToken($token)
+            ->attach(
+                'image', // Nama field yang diharapkan Express (multer)
+                file_get_contents($file->getRealPath()),
+                $file->getClientOriginalName()
+            )
+            ->post('http://localhost:3000/api/auth/profile/upload');
+
+        if ($response->successful()) {
+            return response()->json($response->json(), 200);
+        }
+
+        return response()->json([
+            'message' => 'Gagal upload ke API Gateway',
+            'detail' => $response->json()
+        ], $response->status());
+    }
 }
