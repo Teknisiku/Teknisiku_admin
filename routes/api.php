@@ -7,6 +7,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\TeknisiController;
 use App\Http\Controllers\TransaksiController;
+use App\Http\Controllers\LaporanController;
 
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('/auth/register', [AuthController::class, 'store']);
@@ -64,3 +65,6 @@ Route::get('/transaksi/{id}', [TransaksiController::class, 'show']);
 Route::post('/transaksi', [TransaksiController::class, 'store']);
 Route::patch('/transaksi/{id}', [TransaksiController::class, 'update']);
 Route::delete('/transaksi/{id}', [TransaksiController::class, 'destroy']);
+
+Route::get('/laporan', [LaporanController::class, 'index']);
+Route::get('/laporan/{id}', [LaporanController::class, 'show']);
