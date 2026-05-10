@@ -6,6 +6,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\TeknisiController;
+use App\Http\Controllers\TransaksiController;
 
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('/auth/register', [AuthController::class, 'store']);
@@ -57,3 +58,9 @@ Route::prefix('teknisi')->group(function () {
 
     Route::delete('/teknisi/{id}', [TeknisiController::class, 'destroy']);
 });
+
+Route::get('/transaksi', [TransaksiController::class, 'index']);
+Route::get('/transaksi/{id}', [TransaksiController::class, 'show']);
+Route::post('/transaksi', [TransaksiController::class, 'store']);
+Route::patch('/transaksi/{id}', [TransaksiController::class, 'update']);
+Route::delete('/transaksi/{id}', [TransaksiController::class, 'destroy']);

@@ -93,7 +93,7 @@ router.post("/", async (req, res) => {
                     merk,
                     model,
                     serial_number,
-                    status: "Normal", // Sesuai permintaan perubahan sebelumnya
+                    status: "normal", // Sesuai permintaan perubahan sebelumnya
                 },
             ])
             .select();
@@ -111,11 +111,12 @@ router.patch("/:id", async (req, res) => {
 
     // 1. Daftar status yang diizinkan oleh database (perangkat_status_check)
     const allowedStatus = [
-        "Normal",
-        "Rusak",
-        "Menunggu pengiriman",
-        "Sedang diperbaiki",
-        "Selesai",
+        "normal",
+        "menunggu",
+        "dalam antrian",
+        "dikerjakan",
+        "selesai",
+        "dibatalkan",
     ];
 
     // 2. Validasi: Jika ada field status, cek apakah nilainya legal
