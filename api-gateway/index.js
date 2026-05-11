@@ -13,6 +13,10 @@ app.use(express.json());
 const authRoutes = require('./api/auth');
 const userRoutes = require('./api/users');
 const deviceRoutes = require('./api/devices');
+const tokoRouter = require('./api/toko');
+const platformKategoriRoute = require('./api/platform-kategori');
+const tokoPlatformRoute = require('./api/toko-platform');
+
 const teknisiRoute = require("./api/teknisi");
 const transaksiRoute = require("./api/transaksi");
 const laporanRoute = require("./api/laporan");
@@ -21,6 +25,10 @@ const laporanRoute = require("./api/laporan");
 app.use('/api/auth', authRoutes);  // Semua di auth.js akan diawali /api/auth
 app.use('/api/admin', authenticateToken, userRoutes); // Semua di users.js akan diawali /api/admin
 app.use('/api/perangkat', authenticateToken, deviceRoutes);
+app.use('/api/toko', tokoRouter);
+app.use('/api/platform-kategori', platformKategoriRoute);
+app.use('/api/toko-platform', tokoPlatformRoute);
+
 app.use('/api/user', authenticateToken, userRoutes);
 app.use("/api/teknisi", teknisiRoute);
 app.use("/api/transaksi", authenticateToken, transaksiRoute);
