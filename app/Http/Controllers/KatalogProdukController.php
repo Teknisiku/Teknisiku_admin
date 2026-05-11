@@ -5,19 +5,24 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
+/**
+ * @group KatalogProduk
+ * API untuk mengelola katalog produk.
+ */
 class KatalogProdukController extends Controller
 {
     protected $gatewayUrl;
 
     public function __construct()
     {
-        $this->gatewayUrl = env(
-            'GATEWAY_URL',
-            'http://localhost:3000/api/katalog-produk'
-        );
+        $this->gatewayUrl =
+            env('GATEWAY_URL', 'http://localhost:3000/api')
+            . '/katalog-produk';
     }
 
-    // GET
+    /**
+     * List Semua Katalog Produk
+     */
     public function index()
     {
         $token = session('access_token');
@@ -31,24 +36,49 @@ class KatalogProdukController extends Controller
         );
     }
 
-    // POST
+    /**
+     * Tambah Katalog Produk
+     */
     public function store(Request $request)
     {
-        $validated = $request->validate([
+        $request->validate([
             'id_cabang' => 'required|string',
             'nama_produk' => 'required|string',
-            'deskripsi' => 'nullable|string',
-            'estimasi_harga' => 'required|numeric',
-            'stok' => 'required|numeric',
+            'deskripsi' => 'required|string',
+            'estimasi_harga' => 'required',
+            'stok' => 'required|integer',
             'status_produk' => 'required|string',
-            'gambar' => 'nullable|string',
-            'garansi' => 'required|string'
+            'gambar' => 'required|image|mimes:jpg,jpeg,png|max:2048',
+            'garansi' => 'required|string',
         ]);
 
         $token = session('access_token');
 
-        $response = Http::withToken($token)
-            ->post($this->gatewayUrl, $validated);
+        $pendingRequest = Http::withToken($token)
+            ->asMultipart();
+
+        // Upload gambar
+        if ($request->hasFile('gambar')) {
+
+            $pendingRequest->attach(
+                'gambar',
+                file_get_contents($request->file('gambar')),
+                $request->file('gambar')->getClientOriginalName()
+            );
+        }
+
+        $response = $pendingRequest->post(
+            $this->gatewayUrl,
+            [
+                'id_cabang' => $request->id_cabang,
+                'nama_produk' => $request->nama_produk,
+                'deskripsi' => $request->deskripsi,
+                'estimasi_harga' => $request->estimasi_harga,
+                'stok' => $request->stok,
+                'status_produk' => $request->status_produk,
+                'garansi' => $request->garansi,
+            ]
+        );
 
         return response()->json(
             $response->json(),
@@ -56,22 +86,47 @@ class KatalogProdukController extends Controller
         );
     }
 
-    // PATCH
+    /**
+     * Update Katalog Produk
+     */
     public function update(Request $request, $id)
     {
-        $validated = $request->validate([
+        $request->validate([
             'nama_produk' => 'sometimes|string',
-            'deskripsi' => 'sometimes|string',
-            'estimasi_harga' => 'sometimes|numeric',
-            'stok' => 'sometimes|numeric',
+            'deskripsi' => 'nullable|string',
+            'estimasi_harga' => 'sometimes',
+            'stok' => 'sometimes|integer',
             'status_produk' => 'sometimes|string',
-            'garansi' => 'sometimes|string'
+            'gambar' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
+            'garansi' => 'sometimes|string',
         ]);
 
         $token = session('access_token');
 
-        $response = Http::withToken($token)
-            ->patch("{$this->gatewayUrl}/{$id}", $validated);
+        $pendingRequest = Http::withToken($token)
+            ->asMultipart();
+
+        // Upload gambar baru
+        if ($request->hasFile('gambar')) {
+
+            $pendingRequest->attach(
+                'gambar',
+                file_get_contents($request->file('gambar')),
+                $request->file('gambar')->getClientOriginalName()
+            );
+        }
+
+        $response = $pendingRequest->post(
+            "{$this->gatewayUrl}/{$id}?_method=PATCH",
+            [
+                'nama_produk' => $request->nama_produk,
+                'deskripsi' => $request->deskripsi,
+                'estimasi_harga' => $request->estimasi_harga,
+                'stok' => $request->stok,
+                'status_produk' => $request->status_produk,
+                'garansi' => $request->garansi,
+            ]
+        );
 
         return response()->json(
             $response->json(),
@@ -79,7 +134,9 @@ class KatalogProdukController extends Controller
         );
     }
 
-    // DELETE
+    /**
+     * Hapus Katalog Produk
+     */
     public function destroy($id)
     {
         $token = session('access_token');
