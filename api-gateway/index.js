@@ -17,6 +17,9 @@ const tokoRouter = require('./api/toko');
 const platformKategoriRoute = require('./api/platform-kategori');
 const tokoPlatformRoute = require('./api/toko-platform');
 
+const teknisiRoute = require("./api/teknisi");
+const transaksiRoute = require("./api/transaksi");
+const laporanRoute = require("./api/laporan");
 
 // Gunakan Route
 app.use('/api/auth', authRoutes);  // Semua di auth.js akan diawali /api/auth
@@ -26,6 +29,10 @@ app.use('/api/toko', tokoRouter);
 app.use('/api/platform-kategori', platformKategoriRoute);
 app.use('/api/toko-platform', tokoPlatformRoute);
 
+app.use('/api/user', authenticateToken, userRoutes);
+app.use("/api/teknisi", teknisiRoute);
+app.use("/api/transaksi", authenticateToken, transaksiRoute);
+app.use("/api/laporan", authenticateToken, laporanRoute);
 
 // Menggunakan '0.0.0.0' agar Express menerima koneksi dari IP mana pun (termasuk emulator)
 app.listen(3000, '0.0.0.0', () => {
