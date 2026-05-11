@@ -41,10 +41,27 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            'url' => rtrim(env('APP_URL', 'http://localhost'), '/') . '/storage',
             'visibility' => 'public',
             'throw' => false,
             'report' => false,
+        ],
+
+        'supabase' => [
+            'driver' => 's3',
+            'key'    => env('SUPABASE_ACCESS_KEY_ID'),
+            'secret' => env('SUPABASE_SECRET_ACCESS_KEY'),
+            'region' => env('SUPABASE_REGION'),
+            'bucket' => env('SUPABASE_STORAGE_BUCKET'),
+            'endpoint' => 'https://sscqrvgfszvahkexzfeh.storage.supabase.co/storage/v1/s3',
+            'use_path_style_endpoint' => true,
+            'visibility' => 'public',
+            'url' => env('SUPABASE_URL') . '/storage/v1/object/public/' . env('SUPABASE_STORAGE_BUCKET'),
+            'throw' => true,
+            // TAMBAHKAN OPSI INI:
+            'options' => [
+                'SignatureVersion' => 'v4',
+            ],
         ],
 
         's3' => [
