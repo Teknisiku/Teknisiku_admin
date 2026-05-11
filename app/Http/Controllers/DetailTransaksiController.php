@@ -56,6 +56,7 @@ class DetailTransaksiController extends Controller
     public function update(Request $request, $id)
     {
         $validated = $request->validate([
+            'harga_produk' => 'required|numeric',
             'jumlah' => 'required|numeric'
         ]);
 

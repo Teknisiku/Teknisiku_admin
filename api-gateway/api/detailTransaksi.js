@@ -60,6 +60,7 @@ router.patch("/:id", async (req, res) => {
     const { data, error } = await supabase
         .from("detail_transaksi")
         .update({
+            harga_produk: req.body.harga_produk,
             jumlah: req.body.jumlah
         })
         .eq("id_detail_transaksi", id)

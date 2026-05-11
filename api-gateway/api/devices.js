@@ -139,21 +139,33 @@ router.post("/", upload.single("foto_perangkat"), async (req, res) => {
 });
 
 // [POST] Update Perangkat (Handle dari Laravel Post-Spoofing)
-// URL: http://localhost:3000/api/perangkat/:id
 router.post("/:id", upload.single("foto_perangkat"), async (req, res) => {
     const { id } = req.params;
     const file = req.file;
-    let updates = { ...req.body };
 
     try {
         console.log(`[Express] Request Update untuk ID: ${id}`);
 
-        // Bersihkan field bawaan Laravel/Internal agar tidak error di Supabase
-        delete updates._method;
-        delete updates.id_perangkat;
-        delete updates.id_user;
+        // Definisikan field yang diizinkan untuk di-update agar sinkron dengan POST
+        const allowedFields = [
+            "nama",
+            "deskripsi",
+            "merk",
+            "model",
+            "serial_number",
+            "status",
+        ];
 
-        // 1. Logika Upload Foto (Jika ada file)
+        const updates = {};
+
+        // Hanya masukkan field yang ada di req.body dan diizinkan
+        allowedFields.forEach((field) => {
+            if (req.body[field] !== undefined) {
+                updates[field] = req.body[field];
+            }
+        });
+
+        // 1. Logika Upload Foto (Jika user mengunggah file baru)
         if (file) {
             const fileExt = file.originalname.split(".").pop();
             const fileName = `device-${id}-${Date.now()}.${fileExt}`;
@@ -175,9 +187,9 @@ router.post("/:id", upload.single("foto_perangkat"), async (req, res) => {
             updates.foto_perangkat = urlData.publicUrl;
         }
 
-        // 2. Validasi Status (Optional)
+        // 2. Validasi Status (Jika field status ikut di-update)
         if (updates.status) {
-            const allowed = [
+            const allowedStatus = [
                 "normal",
                 "menunggu",
                 "dalam antrian",
@@ -185,9 +197,18 @@ router.post("/:id", upload.single("foto_perangkat"), async (req, res) => {
                 "selesai",
                 "dibatalkan",
             ];
-            if (!allowed.includes(updates.status)) {
+            if (!allowedStatus.includes(updates.status)) {
                 return res.status(400).json({ error: "Status tidak valid" });
             }
+        }
+
+        // Cek jika tidak ada data yang dikirim untuk di-update
+        if (Object.keys(updates).length === 0) {
+            return res
+                .status(400)
+                .json({
+                    message: "Tidak ada data yang dikirim untuk diperbarui",
+                });
         }
 
         // 3. Update ke Database
@@ -198,10 +219,12 @@ router.post("/:id", upload.single("foto_perangkat"), async (req, res) => {
             .select();
 
         if (error) throw error;
-        if (!data || data.length === 0)
+
+        if (!data || data.length === 0) {
             return res
                 .status(404)
                 .json({ message: "Perangkat tidak ditemukan" });
+        }
 
         console.log("[Express] Update Berhasil!");
         res.json(data[0]);
