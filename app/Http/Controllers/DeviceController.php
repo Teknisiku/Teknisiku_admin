@@ -92,9 +92,12 @@ class DeviceController extends Controller
     {
         // 1. Validasi Input Laravel
         $request->validate([
-            'nama' => 'sometimes|string',
-            'status' => 'sometimes|string',
-            'foto_perangkat' => 'sometimes|image|mimes:jpeg,png,jpg|max:2048',
+            'nama' => 'required|string',
+            'deskripsi' => 'required|string',
+            'merk' => 'required|string',
+            'model' => 'required|string',
+            'serial_number' => 'required|string',
+            'foto_perangkat' => 'required|image|mimes:jpeg,png,jpg|max:2048',
         ]);
 
         $token = session('access_token') ?? $request->bearerToken();
