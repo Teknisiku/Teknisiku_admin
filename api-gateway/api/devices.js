@@ -138,17 +138,25 @@ router.post("/", upload.single("foto_perangkat"), async (req, res) => {
     }
 });
 
-// [PATCH] Update Perangkat + Foto
-router.patch("/:id", upload.single("foto_perangkat"), async (req, res) => {
+// [POST] Update Perangkat (Handle dari Laravel Post-Spoofing)
+// URL: http://localhost:3000/api/perangkat/:id
+router.post("/:id", upload.single("foto_perangkat"), async (req, res) => {
     const { id } = req.params;
-    let updates = { ...req.body };
     const file = req.file;
+    let updates = { ...req.body };
 
     try {
-        // 1. Jika ada upload foto baru
+        console.log(`[Express] Request Update untuk ID: ${id}`);
+
+        // Bersihkan field bawaan Laravel/Internal agar tidak error di Supabase
+        delete updates._method;
+        delete updates.id_perangkat;
+        delete updates.id_user;
+
+        // 1. Logika Upload Foto (Jika ada file)
         if (file) {
             const fileExt = file.originalname.split(".").pop();
-            const fileName = `device-update-${id}-${Date.now()}.${fileExt}`;
+            const fileName = `device-${id}-${Date.now()}.${fileExt}`;
             const filePath = `perangkat/${fileName}`;
 
             const { error: upError } = await supabase.storage
@@ -167,24 +175,22 @@ router.patch("/:id", upload.single("foto_perangkat"), async (req, res) => {
             updates.foto_perangkat = urlData.publicUrl;
         }
 
-        // 2. Validasi Status (sama seperti kode lamamu)
-        const allowedStatus = [
-            "normal",
-            "menunggu",
-            "dalam antrian",
-            "dikerjakan",
-            "selesai",
-            "dibatalkan",
-        ];
-        if (updates.status && !allowedStatus.includes(updates.status)) {
-            return res.status(400).json({ error: "Status tidak valid" });
+        // 2. Validasi Status (Optional)
+        if (updates.status) {
+            const allowed = [
+                "normal",
+                "menunggu",
+                "dalam antrian",
+                "dikerjakan",
+                "selesai",
+                "dibatalkan",
+            ];
+            if (!allowed.includes(updates.status)) {
+                return res.status(400).json({ error: "Status tidak valid" });
+            }
         }
 
-        // 3. Proteksi field
-        delete updates.id_perangkat;
-        delete updates.id_user;
-        delete updates._method; // Hapus jika dikirim dari Laravel spoofing
-
+        // 3. Update ke Database
         const { data, error } = await supabase
             .from("perangkat")
             .update(updates)
@@ -197,8 +203,10 @@ router.patch("/:id", upload.single("foto_perangkat"), async (req, res) => {
                 .status(404)
                 .json({ message: "Perangkat tidak ditemukan" });
 
+        console.log("[Express] Update Berhasil!");
         res.json(data[0]);
     } catch (err) {
+        console.error("[Express Error]:", err.message);
         res.status(500).json({ error: err.message });
     }
 });

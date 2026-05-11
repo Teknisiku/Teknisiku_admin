@@ -18,22 +18,16 @@ Route::get('/users', [AuthController::class, 'index']);
 Route::post('/logout', [AuthController::class, 'logout']);
 
 Route::prefix('perangkat')->group(function () {
-    // Khusus Admin: Melihat semua perangkat (URUTAN PENTING: Harus di atas {id})
+    // Statis diletakkan di atas
     Route::get('/all', [DeviceController::class, 'allDevices']);
+    Route::get('/my', [DeviceController::class, 'index']);
 
-    // Menampilkan perangkat milik user yang login
-    Route::get('/', [DeviceController::class, 'index']);
+    Route::post('/', [DeviceController::class, 'store']); // Create
+    Route::get('/{id}', [DeviceController::class, 'show']); // Detail
 
-    // Tambah perangkat baru
-    Route::post('/', [DeviceController::class, 'store']);
+    // UPDATE: Wajib POST agar Multipart (Foto) terbaca oleh Laravel
+    Route::post('/{id}', [DeviceController::class, 'update']);
 
-    // Menampilkan detail satu perangkat
-    Route::get('/{id}', [DeviceController::class, 'show']);
-
-    // Update perangkat (Ganti PUT jadi PATCH agar sinkron dengan Express)
-    Route::patch('/{id}', [DeviceController::class, 'update']);
-
-    // Hapus perangkat
     Route::delete('/{id}', [DeviceController::class, 'destroy']);
 });
 

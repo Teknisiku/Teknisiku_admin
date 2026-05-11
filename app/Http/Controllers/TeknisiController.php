@@ -61,29 +61,38 @@ class TeknisiController extends Controller
     /**
      * Update Data Teknisi
      *
-     * * Update informasi teknisi. Field 'id_user' dan 'id_teknisi' tidak dapat diubah.
-     * * @urlParam id string uuid Required ID Teknisi. Example: c0000000-0000-0000-0000-000000000001
+     * * Update informasi teknisi. Field 'id_user', 'id_teknisi', dan dokumen legal tidak dapat diubah.
+     * @urlParam id string uuid Required ID Teknisi. Example: c0000000-0000-0000-0000-000000000001
      * @bodyParam id_cabang string uuid ID Cabang baru jika pindah cabang.
      * @bodyParam deskripsi string Deskripsi keahlian terbaru.
      */
     public function update(Request $request, $id)
     {
-        // Validasi input (Semua opsional karena ini PATCH)
+        // 1. Validasi ketat: Hanya izinkan deskripsi dan id_cabang
         $validated = $request->validate([
             'id_cabang' => 'nullable|uuid',
-            'deskripsi' => 'nullable|string',
-            'ijazah'    => 'nullable|string',
-            'sertifikat' => 'nullable|string',
-            'ktp'       => 'nullable|string',
+            'deskripsi' => 'nullable|string|max:1000',
         ]);
 
-        $token = session('access_token');
+        // 2. Ambil token dari session atau bearer
+        $token = session('access_token') ?? $request->bearerToken();
 
-        // Tembak ke Express
-        $response = Http::withToken($token)
-            ->patch("http://localhost:3000/api/teknisi/{$id}", $validated);
+        if (!$token) {
+            return response()->json(['message' => 'Token tidak ditemukan'], 401);
+        }
 
-        return response()->json($response->json(), $response->status());
+        try {
+            // 3. Tembak ke Express Gateway
+            $response = Http::withToken($token)
+                ->patch("http://localhost:3000/api/teknisi/{$id}", $validated);
+
+            return response()->json($response->json(), $response->status());
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Gagal terhubung ke Gateway Teknisi',
+                'error' => $e->getMessage()
+            ], 503);
+        }
     }
 
     /**

@@ -53,11 +53,9 @@ router.post(
                 !req.files["ktp"] ||
                 !req.files["sertifikat"]
             ) {
-                return res
-                    .status(400)
-                    .json({
-                        message: "Ijazah, KTP, dan Sertifikat wajib diunggah",
-                    });
+                return res.status(400).json({
+                    message: "Ijazah, KTP, dan Sertifikat wajib diunggah",
+                });
             }
 
             // Helper Upload menggunakan supabaseAdmin agar bypass RLS storage jika perlu
@@ -199,43 +197,26 @@ router.get("/:id", async (req, res) => {
     }
 });
 
-// [PATCH] Update Data Teknisi
 router.patch("/:id", async (req, res) => {
     try {
-        const { id } = req.params; // Ini adalah id_teknisi
-        const token = req.headers.authorization?.split(" ")[1];
+        const { id } = req.params;
+        const { id_cabang, deskripsi } = req.body; // Hanya ambil 2 field ini
 
-        if (!token) return res.status(401).json({ message: "Unauthenticated" });
-
-        // Ambil data dari body, abaikan id_teknisi dan id_user jika dikirim
-        const { id_cabang, deskripsi, ijazah, sertifikat, ktp } = req.body;
-
-        // Siapkan data yang akan diupdate (hanya yang tidak null/undefined)
         const updateData = {};
         if (id_cabang) updateData.id_cabang = id_cabang;
         if (deskripsi) updateData.deskripsi = deskripsi;
-        if (ijazah) updateData.ijazah = ijazah;
-        if (sertifikat) updateData.sertifikat = sertifikat;
-        if (ktp) updateData.ktp = ktp;
 
-        // Eksekusi update menggunakan supabaseAdmin untuk bypass RLS
         const { data, error } = await supabaseAdmin
             .from("teknisi")
             .update(updateData)
             .eq("id_teknisi", id)
+            .eq("id_user", req.user.id) // Pastikan dia ngedit punya sendiri
             .select()
             .single();
 
         if (error) throw error;
-        if (!data)
-            return res.status(404).json({ message: "Teknisi tidak ditemukan" });
-
-        res.status(200).json({
-            message: "Data teknisi berhasil diperbarui",
-            data: data,
-        });
+        res.json({ message: "Update berhasil", data });
     } catch (error) {
-        console.error("Update Error:", error.message);
         res.status(500).json({ message: error.message });
     }
 });

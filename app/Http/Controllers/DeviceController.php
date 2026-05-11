@@ -16,7 +16,8 @@ class DeviceController extends Controller
 
     public function __construct()
     {
-        $this->gatewayUrl = env('GATEWAY_URL', 'http://localhost:3000/api/perangkat');
+        // Menghapus trailing slash agar URL tidak double slash
+        $this->gatewayUrl = rtrim(env('GATEWAY_URL', 'http://localhost:3000/api/perangkat'), '/');
     }
 
     /**
@@ -87,24 +88,21 @@ class DeviceController extends Controller
         return response()->json($response->json(), $response->status());
     }
 
-    /**
-     * Update Data Perangkat
-     * @authenticated
-     * @urlParam id string required ID Perangkat (UUID).
-     * @bodyParam foto_perangkat file Gambar baru (opsional).
-     */
     public function update(Request $request, $id)
     {
+        // 1. Validasi Input Laravel
         $request->validate([
-            'nama' => 'required|string',
-            'status' => 'required|string',
-            'foto_perangkat' => 'required|image|max:2048',
+            'nama' => 'sometimes|string',
+            'status' => 'sometimes|string',
+            'foto_perangkat' => 'sometimes|image|mimes:jpeg,png,jpg|max:2048',
         ]);
 
         $token = session('access_token') ?? $request->bearerToken();
-        $api = Http::withToken($token);
 
-        // Jika ada file, lampirkan
+        // 2. Siapkan Request Multipart
+        $api = Http::asMultipart()->withToken($token);
+
+        // Lampirkan file jika ada
         if ($request->hasFile('foto_perangkat')) {
             $api->attach(
                 'foto_perangkat',
@@ -113,10 +111,12 @@ class DeviceController extends Controller
             );
         }
 
-        // Gunakan POST dengan Spoofing _method PATCH agar multipart terbaca lancar
-        $response = $api->post("{$this->gatewayUrl}/{$id}", array_merge(
-            $request->except('foto_perangkat'),
-            ['_method' => 'PATCH']
+        // 3. Tembak ke Express
+        $url = "{$this->gatewayUrl}/{$id}";
+
+        $response = $api->post($url, array_merge(
+            $request->except(['foto_perangkat', '_method']),
+            ['_method' => 'PATCH'] // Tetap kirim spoofing sebagai identitas update
         ));
 
         return response()->json($response->json(), $response->status());
