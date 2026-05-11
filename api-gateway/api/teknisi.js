@@ -1,6 +1,8 @@
 const express = require("express");
 const router = express.Router();
 const { createClient } = require("@supabase/supabase-js");
+const path = require("path");
+const multer = require("multer");
 
 const supabase = createClient(
     process.env.SUPABASE_URL,
@@ -11,64 +13,132 @@ const supabaseAdmin = createClient(
     process.env.SUPABASE_SERVICE_ROLE_KEY,
 );
 
-router.post("/apply", async (req, res) => {
-    try {
-        const token = req.headers.authorization?.split(" ")[1];
-        if (!token) return res.status(401).json({ message: "Unauthenticated" });
-
-        // 1. Ambil ID User dari token
-        const {
-            data: { user },
-            error: authError,
-        } = await supabase.auth.getUser(token);
-        if (authError || !user)
-            return res.status(401).json({ message: "Token Invalid" });
-
-        const { id_cabang, deskripsi, ijazah, ktp, sertifikat } = req.body;
-
-        // 2. Cek apakah Cabang yang dipilih valid
-        const { data: cabang } = await supabaseAdmin
-            .from("cabang")
-            .select("id_cabang")
-            .eq("id_cabang", id_cabang)
-            .single();
-
-        if (!cabang)
-            return res
-                .status(400)
-                .json({ message: "ID Cabang tidak ditemukan" });
-
-        // 3. Masukkan data ke tabel teknisi
-        const { error: techError } = await supabaseAdmin
-            .from("teknisi")
-            .insert({
-                id_user: user.id,
-                id_cabang,
-                deskripsi,
-                ijazah,
-                ktp,
-                sertifikat,
-            });
-
-        if (techError) throw techError;
-
-        // 4. Update Role di tabel pengguna menjadi 'teknisi'[cite: 1]
-        const { error: roleError } = await supabaseAdmin
-            .from("pengguna")
-            .update({ role: "teknisi" }) // Pastikan 'teknisi' ada di check constraint database[cite: 1]
-            .eq("id_user", user.id);
-
-        if (roleError) throw roleError;
-
-        res.status(201).json({
-            message: "Berhasil! Kamu sekarang resmi menjadi Teknisi.",
-            new_role: "teknisi",
-        });
-    } catch (error) {
-        console.error("Apply Error:", error.message);
-        res.status(500).json({ message: error.message });
-    }
+// Pastikan .env dimuat sebelum createClient
+require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 2 * 1024 * 1024 }, // Batasi maksimal 2MB
 });
+
+/**
+ * @post /api/teknisi/apply
+ * @summary Pendaftaran teknisi dengan upload dokumen (Wajib: Ijazah, KTP, Sertifikat)
+ */
+router.post(
+    "/apply",
+    upload.fields([
+        { name: "ijazah", maxCount: 1 },
+        { name: "ktp", maxCount: 1 },
+        { name: "sertifikat", maxCount: 1 },
+    ]),
+    async (req, res) => {
+        try {
+            const token = req.headers.authorization?.split(" ")[1];
+            if (!token)
+                return res.status(401).json({ message: "Unauthenticated" });
+
+            // Verifikasi User
+            const {
+                data: { user },
+                error: authError,
+            } = await supabase.auth.getUser(token);
+            if (authError || !user)
+                return res.status(401).json({ message: "Token Invalid" });
+
+            const { id_cabang, deskripsi } = req.body;
+
+            // 1. Validasi: Sekarang sertifikat juga wajib sesuai request terakhirmu di Laravel
+            if (
+                !req.files["ijazah"] ||
+                !req.files["ktp"] ||
+                !req.files["sertifikat"]
+            ) {
+                return res.status(400).json({
+                    message: "Ijazah, KTP, dan Sertifikat wajib diunggah",
+                });
+            }
+
+            // Helper Upload menggunakan supabaseAdmin agar bypass RLS storage jika perlu
+            const uploadFile = async (file, folderName) => {
+                const fileExt = file.originalname.split(".").pop();
+                const fileName = `${user.id}-${Date.now()}.${fileExt}`;
+                const filePath = `dokumen/${folderName}/${fileName}`;
+
+                const { error: upError } = await supabaseAdmin.storage
+                    .from("teknisiku_storage")
+                    .upload(filePath, file.buffer, {
+                        contentType: file.mimetype,
+                        upsert: true,
+                    });
+
+                if (upError) throw upError;
+
+                const {
+                    data: { publicUrl },
+                } = supabaseAdmin.storage
+                    .from("teknisiku_storage")
+                    .getPublicUrl(filePath);
+
+                return publicUrl;
+            };
+
+            console.log(
+                "[LOG] Memulai upload dokumen teknisi oleh:",
+                user.email,
+            );
+
+            // 2. Proses Upload Parallel
+            const [urlIjazah, urlKtp, urlSertifikat] = await Promise.all([
+                uploadFile(req.files["ijazah"][0], "teknisi_ijazah"),
+                uploadFile(req.files["ktp"][0], "teknisi_ktp"),
+                uploadFile(req.files["sertifikat"][0], "teknisi_sertifikat"),
+            ]);
+
+            // 3. Simpan data ke tabel teknisi (Gunakan Admin untuk bypass RLS insert)
+            const { error: techError } = await supabaseAdmin
+                .from("teknisi")
+                .insert({
+                    id_user: user.id,
+                    id_cabang,
+                    deskripsi,
+                    ijazah: urlIjazah,
+                    ktp: urlKtp,
+                    sertifikat: urlSertifikat,
+                });
+
+            if (techError) {
+                console.error("[DB ERROR] Tabel Teknisi:", techError.message);
+                throw techError;
+            }
+
+            // 4. Update Role di tabel pengguna (Gunakan Admin untuk bypass RLS update)
+            const { error: roleError } = await supabaseAdmin
+                .from("pengguna")
+                .update({ role: "teknisi" })
+                .eq("id_user", user.id); // Lebih akurat pakai id_user daripada email
+
+            if (roleError) {
+                console.error("[DB ERROR] Update Role:", roleError.message);
+                throw roleError;
+            }
+
+            res.status(201).json({
+                message:
+                    "Pendaftaran berhasil! Role kamu sudah diupdate menjadi Teknisi.",
+                dokumen: {
+                    ijazah: urlIjazah,
+                    ktp: urlKtp,
+                    sertifikat: urlSertifikat,
+                },
+            });
+        } catch (error) {
+            console.error("Apply Error:", error.message);
+            res.status(500).json({
+                message: "Terjadi kesalahan: " + error.message,
+            });
+        }
+    },
+);
 
 // [GET] List Semua Teknisi atau Spesifik ID
 // ROUTE 1: Ambil SEMUA Teknisi
@@ -127,43 +197,26 @@ router.get("/:id", async (req, res) => {
     }
 });
 
-// [PATCH] Update Data Teknisi
 router.patch("/:id", async (req, res) => {
     try {
-        const { id } = req.params; // Ini adalah id_teknisi
-        const token = req.headers.authorization?.split(" ")[1];
+        const { id } = req.params;
+        const { id_cabang, deskripsi } = req.body; // Hanya ambil 2 field ini
 
-        if (!token) return res.status(401).json({ message: "Unauthenticated" });
-
-        // Ambil data dari body, abaikan id_teknisi dan id_user jika dikirim
-        const { id_cabang, deskripsi, ijazah, sertifikat, ktp } = req.body;
-
-        // Siapkan data yang akan diupdate (hanya yang tidak null/undefined)
         const updateData = {};
         if (id_cabang) updateData.id_cabang = id_cabang;
         if (deskripsi) updateData.deskripsi = deskripsi;
-        if (ijazah) updateData.ijazah = ijazah;
-        if (sertifikat) updateData.sertifikat = sertifikat;
-        if (ktp) updateData.ktp = ktp;
 
-        // Eksekusi update menggunakan supabaseAdmin untuk bypass RLS
         const { data, error } = await supabaseAdmin
             .from("teknisi")
             .update(updateData)
             .eq("id_teknisi", id)
+            .eq("id_user", req.user.id) // Pastikan dia ngedit punya sendiri
             .select()
             .single();
 
         if (error) throw error;
-        if (!data)
-            return res.status(404).json({ message: "Teknisi tidak ditemukan" });
-
-        res.status(200).json({
-            message: "Data teknisi berhasil diperbarui",
-            data: data,
-        });
+        res.json({ message: "Update berhasil", data });
     } catch (error) {
-        console.error("Update Error:", error.message);
         res.status(500).json({ message: error.message });
     }
 });

@@ -9,28 +9,34 @@ class TeknisiController extends Controller
 {
     /**
      * Daftar Jadi Teknisi
-     *
-     * @bodyParam id_cabang string uuid Required ID Cabang. Example: c0000000-0000-0000-0000-000000000001
-     * @bodyParam deskripsi string Required Deskripsi keahlian. Example: Ahli MacBook M-Series.
-     * @bodyParam ijazah string Required URL file ijazah.
-     * @bodyParam ktp string Required URL file KTP.
+     * @requestBody multipart/form-data
      */
     public function apply(Request $request)
     {
+        // 1. Semua dibuat 'required' agar Scramble otomatis memunculkan input file
         $request->validate([
-            'id_cabang' => 'required|uuid',
-            'deskripsi' => 'required|string',
-            'ijazah'    => 'required|string',
-            'ktp'       => 'required|string',
-            'sertifikat' => 'nullable|string',
+            'id_cabang'  => ['required', 'uuid'],
+            'deskripsi'  => ['required', 'string'],
+            'ijazah'     => ['required', 'file', 'mimes:pdf', 'max:2048'],
+            'ktp'        => ['required', 'file', 'mimes:pdf', 'max:2048'],
+            'sertifikat' => ['required', 'file', 'mimes:pdf', 'max:2048'],
         ]);
 
-        $token = session('access_token');
+        $token = session('access_token') ?? $request->bearerToken();
         if (!$token) return response()->json(['message' => 'Unauthorized'], 401);
 
-        // Tembak ke Express Gateway
-        $response = Http::withToken($token)
-            ->post('http://localhost:3000/api/teknisi/apply', $request->all());
+        $api = Http::withToken($token);
+
+        // 2. Lampirkan semua file (Sekarang Sertifikat juga wajib)
+        $api->attach('ijazah', file_get_contents($request->file('ijazah')), $request->file('ijazah')->getClientOriginalName());
+        $api->attach('ktp', file_get_contents($request->file('ktp')), $request->file('ktp')->getClientOriginalName());
+        $api->attach('sertifikat', file_get_contents($request->file('sertifikat')), $request->file('sertifikat')->getClientOriginalName());
+
+        // 3. Kirim data teks ke Express Gateway
+        $response = $api->post('http://localhost:3000/api/teknisi/apply', [
+            'id_cabang' => $request->id_cabang,
+            'deskripsi' => $request->deskripsi,
+        ]);
 
         return response()->json($response->json(), $response->status());
     }
@@ -55,34 +61,43 @@ class TeknisiController extends Controller
     /**
      * Update Data Teknisi
      *
-     * * Update informasi teknisi. Field 'id_user' dan 'id_teknisi' tidak dapat diubah.
-     * * @urlParam id string uuid Required ID Teknisi. Example: c0000000-0000-0000-0000-000000000001
+     * * Update informasi teknisi. Field 'id_user', 'id_teknisi', dan dokumen legal tidak dapat diubah.
+     * @urlParam id string uuid Required ID Teknisi. Example: c0000000-0000-0000-0000-000000000001
      * @bodyParam id_cabang string uuid ID Cabang baru jika pindah cabang.
      * @bodyParam deskripsi string Deskripsi keahlian terbaru.
      */
     public function update(Request $request, $id)
     {
-        // Validasi input (Semua opsional karena ini PATCH)
+        // 1. Validasi ketat: Hanya izinkan deskripsi dan id_cabang
         $validated = $request->validate([
             'id_cabang' => 'nullable|uuid',
-            'deskripsi' => 'nullable|string',
-            'ijazah'    => 'nullable|string',
-            'sertifikat' => 'nullable|string',
-            'ktp'       => 'nullable|string',
+            'deskripsi' => 'nullable|string|max:1000',
         ]);
 
-        $token = session('access_token');
+        // 2. Ambil token dari session atau bearer
+        $token = session('access_token') ?? $request->bearerToken();
 
-        // Tembak ke Express
-        $response = Http::withToken($token)
-            ->patch("http://localhost:3000/api/teknisi/{$id}", $validated);
+        if (!$token) {
+            return response()->json(['message' => 'Token tidak ditemukan'], 401);
+        }
 
-        return response()->json($response->json(), $response->status());
+        try {
+            // 3. Tembak ke Express Gateway
+            $response = Http::withToken($token)
+                ->patch("http://localhost:3000/api/teknisi/{$id}", $validated);
+
+            return response()->json($response->json(), $response->status());
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Gagal terhubung ke Gateway Teknisi',
+                'error' => $e->getMessage()
+            ], 503);
+        }
     }
 
     /**
      * Hapus Teknisi
-     * 
+     *
      * * Menghapus data teknisi dan mengembalikan role pengguna tersebut menjadi 'user'.
      * * @urlParam id string uuid Required ID Teknisi. Example: c0000000-0000-0000-0000-000000000001
      */

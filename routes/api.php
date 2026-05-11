@@ -9,6 +9,7 @@ use App\Http\Controllers\TeknisiController;
 use App\Http\Controllers\TransaksiController;
 use App\Http\Controllers\CabangController;
 use App\Http\Controllers\JamOperasionalController;
+use App\Http\Controllers\LaporanController;
 
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('/auth/register', [AuthController::class, 'store']);
@@ -19,22 +20,16 @@ Route::get('/users', [AuthController::class, 'index']);
 Route::post('/logout', [AuthController::class, 'logout']);
 
 Route::prefix('perangkat')->group(function () {
-    // Khusus Admin: Melihat semua perangkat (URUTAN PENTING: Harus di atas {id})
+    // Statis diletakkan di atas
     Route::get('/all', [DeviceController::class, 'allDevices']);
+    Route::get('/my', [DeviceController::class, 'index']);
 
-    // Menampilkan perangkat milik user yang login
-    Route::get('/', [DeviceController::class, 'index']);
+    Route::post('/', [DeviceController::class, 'store']); // Create
+    Route::get('/{id}', [DeviceController::class, 'show']); // Detail
 
-    // Tambah perangkat baru
-    Route::post('/', [DeviceController::class, 'store']);
+    // UPDATE: Wajib POST agar Multipart (Foto) terbaca oleh Laravel
+    Route::post('/{id}', [DeviceController::class, 'update']);
 
-    // Menampilkan detail satu perangkat
-    Route::get('/{id}', [DeviceController::class, 'show']);
-
-    // Update perangkat (Ganti PUT jadi PATCH agar sinkron dengan Express)
-    Route::patch('/{id}', [DeviceController::class, 'update']);
-
-    // Hapus perangkat
     Route::delete('/{id}', [DeviceController::class, 'destroy']);
 });
 
@@ -45,7 +40,7 @@ Route::prefix('user')->group(function () {
     Route::get('/profile', [UserController::class, 'getProfiles']);
 
     // Route untuk mengupdate data profil
-    Route::patch('/profile', [UserController::class, 'updateProfile']);
+    Route::post('/profile', [UserController::class, 'updateProfile']);
 });
 
 Route::prefix('teknisi')->group(function () {
@@ -77,3 +72,7 @@ Route::get('/jam-operasional', [JamOperasionalController::class, 'index']);
 Route::post('/jam-operasional', [JamOperasionalController::class, 'store']);
 Route::put('/jam-operasional/{id}', [JamOperasionalController::class, 'update']);
 Route::delete('/jam-operasional/{id}', [JamOperasionalController::class, 'destroy']);
+Route::get('/laporan', [LaporanController::class, 'index']);
+Route::get('/laporan/{id}', [LaporanController::class, 'show']);
+Route::post('/laporan', [LaporanController::class, 'store']);
+Route::delete('/laporan/{id}', [LaporanController::class, 'destroy']);
