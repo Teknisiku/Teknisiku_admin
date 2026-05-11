@@ -47,7 +47,7 @@ const uploadToSupabase = async (file, folderPath) => {
 // --- ROUTES API TOKO ---
 
 // 1. GET ALL TOKO
-router.get("/toko", async (req, res) => {
+router.get("/", async (req, res) => {
     try {
         const { data, error } = await supabase.from("toko").select("*").order('created_at', { ascending: false });
         if (error) throw error;
@@ -58,7 +58,7 @@ router.get("/toko", async (req, res) => {
 });
 
 // 2. CREATE TOKO (POST)
-router.post("/toko", uploadTokoFiles, async (req, res) => {
+router.post("/", uploadTokoFiles, async (req, res) => {
     try {
         const { nama_toko, deskripsi } = req.body;
         let insertData = { nama_toko, deskripsi };
@@ -80,16 +80,15 @@ router.post("/toko", uploadTokoFiles, async (req, res) => {
     }
 });
 
-// 3. UPDATE TOKO (PATCH)
-router.patch("/toko/:id", uploadTokoFiles, async (req, res) => {
+// 3. UPDATE TOKO (Gunakan POST agar file terbaca sempurna)
+router.post("/:id", uploadTokoFiles, async (req, res) => {
     try {
         const { id } = req.params;
         const { nama_toko, deskripsi } = req.body;
-        
-        // Hanya masukkan data yang ada di body untuk diupdate
+
         let updateData = {};
-        if (nama_toko !== undefined) updateData.nama_toko = nama_toko;
-        if (deskripsi !== undefined) updateData.deskripsi = deskripsi;
+        if (nama_toko) updateData.nama_toko = nama_toko;
+        if (deskripsi) updateData.deskripsi = deskripsi;
 
         if (req.files) {
             if (req.files['logo_toko']) {
@@ -100,16 +99,27 @@ router.patch("/toko/:id", uploadTokoFiles, async (req, res) => {
             }
         }
 
-        const { data, error } = await supabase.from("toko").update(updateData).eq("id_toko", id).select();
+        // Jalankan update ke Supabase
+        const { data, error } = await supabase
+            .from("toko")
+            .update(updateData)
+            .eq("id_toko", id)
+            .select();
+
         if (error) throw error;
-        res.status(200).json({ message: "Toko berhasil diperbarui", data });
+
+        if (!data || data.length === 0) {
+            return res.status(404).json({ message: "Toko tidak ditemukan" });
+        }
+
+        res.status(200).json({ message: "Toko berhasil diperbarui", data: data[0] });
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
 });
 
 // 4. DELETE TOKO
-router.delete("/toko/:id", async (req, res) => {
+router.delete("/:id", async (req, res) => {
     try {
         const { error } = await supabase.from("toko").delete().eq("id_toko", req.params.id);
         if (error) throw error;

@@ -38,7 +38,7 @@ Route::prefix('toko')->group(function () {
 
     Route::get('/', [TokoController::class, 'index']);
     Route::post('/', [TokoController::class, 'store']);
-    Route::patch('/{id}', [TokoController::class, 'update']);
+    Route::post('/{id}', [TokoController::class, 'update']);
     Route::delete('/{id}', [TokoController::class, 'destroy']);
 
 });
