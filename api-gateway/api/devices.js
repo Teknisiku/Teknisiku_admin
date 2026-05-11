@@ -1,11 +1,17 @@
 const express = require("express");
 const router = express.Router();
 const { createClient } = require("@supabase/supabase-js");
+const multer = require("multer");
 
 const supabase = createClient(
     process.env.SUPABASE_URL,
     process.env.SUPABASE_SERVICE_ROLE_KEY,
 );
+
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 2 * 1024 * 1024 }, // Batasi maksimal 2MB
+});
 
 // Middleware untuk cek Admin dengan query ke tabel pengguna
 const isAdmin = async (req, res, next) => {
@@ -78,11 +84,37 @@ router.get("/:id", async (req, res) => {
     res.json(data);
 });
 
-// [POST] Tambah Perangkat
-router.post("/", async (req, res) => {
+// [POST] Tambah Perangkat + Foto
+router.post("/", upload.single("foto_perangkat"), async (req, res) => {
     try {
         const { nama, deskripsi, merk, model, serial_number } = req.body;
+        const file = req.file;
 
+        if (!nama || !file) {
+            return res
+                .status(400)
+                .json({ message: "Nama dan Foto Perangkat wajib diisi" });
+        }
+
+        // 1. Upload Foto ke Storage
+        const fileExt = file.originalname.split(".").pop();
+        const fileName = `device-${req.user.id}-${Date.now()}.${fileExt}`;
+        const filePath = `perangkat/${fileName}`;
+
+        const { error: upError } = await supabase.storage
+            .from("teknisiku_storage")
+            .upload(filePath, file.buffer, {
+                contentType: file.mimetype,
+                upsert: true,
+            });
+
+        if (upError) throw upError;
+
+        const { data: urlData } = supabase.storage
+            .from("teknisiku_storage")
+            .getPublicUrl(filePath);
+
+        // 2. Insert ke Database
         const { data, error } = await supabase
             .from("perangkat")
             .insert([
@@ -93,7 +125,8 @@ router.post("/", async (req, res) => {
                     merk,
                     model,
                     serial_number,
-                    status: "normal", // Sesuai permintaan perubahan sebelumnya
+                    foto_perangkat: urlData.publicUrl,
+                    status: "normal",
                 },
             ])
             .select();
@@ -105,55 +138,68 @@ router.post("/", async (req, res) => {
     }
 });
 
-router.patch("/:id", async (req, res) => {
+// [PATCH] Update Perangkat + Foto
+router.patch("/:id", upload.single("foto_perangkat"), async (req, res) => {
     const { id } = req.params;
-    let updates = req.body;
-
-    // 1. Daftar status yang diizinkan oleh database (perangkat_status_check)
-    const allowedStatus = [
-        "normal",
-        "menunggu",
-        "dalam antrian",
-        "dikerjakan",
-        "selesai",
-        "dibatalkan",
-    ];
-
-    // 2. Validasi: Jika ada field status, cek apakah nilainya legal
-    if (updates.status && !allowedStatus.includes(updates.status)) {
-        return res.status(400).json({
-            error: "Status tidak valid",
-            message: `Status harus salah satu dari: ${allowedStatus.join(", ")}`,
-        });
-    }
-
-    // 3. Proteksi: Jangan biarkan primary key atau timestamp diubah manual
-    delete updates.id_perangkat;
-    delete updates.created_at;
-    delete updates.updated_at;
+    let updates = { ...req.body };
+    const file = req.file;
 
     try {
+        // 1. Jika ada upload foto baru
+        if (file) {
+            const fileExt = file.originalname.split(".").pop();
+            const fileName = `device-update-${id}-${Date.now()}.${fileExt}`;
+            const filePath = `perangkat/${fileName}`;
+
+            const { error: upError } = await supabase.storage
+                .from("teknisiku_storage")
+                .upload(filePath, file.buffer, {
+                    contentType: file.mimetype,
+                    upsert: true,
+                });
+
+            if (upError) throw upError;
+
+            const { data: urlData } = supabase.storage
+                .from("teknisiku_storage")
+                .getPublicUrl(filePath);
+
+            updates.foto_perangkat = urlData.publicUrl;
+        }
+
+        // 2. Validasi Status (sama seperti kode lamamu)
+        const allowedStatus = [
+            "normal",
+            "menunggu",
+            "dalam antrian",
+            "dikerjakan",
+            "selesai",
+            "dibatalkan",
+        ];
+        if (updates.status && !allowedStatus.includes(updates.status)) {
+            return res.status(400).json({ error: "Status tidak valid" });
+        }
+
+        // 3. Proteksi field
+        delete updates.id_perangkat;
+        delete updates.id_user;
+        delete updates._method; // Hapus jika dikirim dari Laravel spoofing
+
         const { data, error } = await supabase
             .from("perangkat")
             .update(updates)
             .eq("id_perangkat", id)
             .select();
 
-        if (error) {
-            console.error("Supabase Error:", error.message);
-            return res.status(400).json({ error: error.message });
-        }
-
-        if (!data || data.length === 0) {
+        if (error) throw error;
+        if (!data || data.length === 0)
             return res
                 .status(404)
                 .json({ message: "Perangkat tidak ditemukan" });
-        }
 
-        console.log(` Perangkat ${id} berhasil diupdate`);
         res.json(data[0]);
     } catch (err) {
-        res.status(500).json({ error: "Internal Server Error" });
+        res.status(500).json({ error: err.message });
     }
 });
 
