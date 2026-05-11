@@ -12,6 +12,7 @@ use App\Http\Controllers\JamOperasionalController;
 
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('/auth/register', [AuthController::class, 'store']);
+Route::post('/profile/upload', [AuthController::class, 'updateProfile']);
 
 
 Route::get('/users', [AuthController::class, 'index']);
