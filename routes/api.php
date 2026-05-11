@@ -65,7 +65,7 @@ Route::delete('/transaksi/{id}', [TransaksiController::class, 'destroy']);
 
 Route::get('/cabang', [CabangController::class, 'index']);
 Route::post('/cabang', [CabangController::class, 'store']);
-Route::put('/cabang/{id}', [CabangController::class, 'update']);
+Route::post('/cabang/{id}', [CabangController::class, 'update']);
 Route::delete('/cabang/{id}', [CabangController::class, 'destroy']);
 
 Route::get('/jam-operasional', [JamOperasionalController::class, 'index']);
