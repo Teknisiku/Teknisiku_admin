@@ -14,6 +14,10 @@ app.use(express.urlencoded({ extended: true }));
 const authRoutes = require('./api/auth');
 const userRoutes = require('./api/users');
 const deviceRoutes = require('./api/devices');
+const katalogJasaRoutes = require('./api/katalogJasa'); 
+const layananServisRoutes = require('./api/layananServis');
+const detailTransaksiRoutes = require('./api/detailTransaksi');
+const katalogProdukRoutes = require('./api/katalogProduk');
 const tokoRouter = require('./api/toko');
 const platformKategoriRoute = require('./api/platform-kategori');
 const tokoPlatformRoute = require('./api/toko-platform');
@@ -26,8 +30,12 @@ const laporanRoute = require("./api/laporan");
 
 // Gunakan Route
 app.use('/api/auth', authRoutes);  // Semua di auth.js akan diawali /api/auth
-app.use('/api/admin', authenticateToken, userRoutes); // Semua di users.js akan diawali /api/admin
+app.use('/api/admin', authenticateToken, userRoutes); // Semua di users.js akan diawali /api/admin // Semua di katalogJasa.js akan diawali /api/katalog-jasa
 app.use('/api/perangkat', authenticateToken, deviceRoutes);
+app.use('/api/katalog-jasa', authenticateToken, katalogJasaRoutes);
+app.use('/api/layanan-servis', authenticateToken, layananServisRoutes);
+app.use('/api/detail-transaksi', authenticateToken, detailTransaksiRoutes);
+app.use('/api/katalog-produk', authenticateToken, katalogProdukRoutes);
 app.use('/api/toko', tokoRouter);
 app.use('/api/platform-kategori', platformKategoriRoute);
 app.use('/api/toko-platform', tokoPlatformRoute);

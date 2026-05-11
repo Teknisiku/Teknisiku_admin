@@ -5,6 +5,10 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\KatalogJasaController;
+use App\Http\Controllers\LayananServisController;
+use App\Http\Controllers\DetailTransaksiController;
+use App\Http\Controllers\KatalogProdukController;
 use App\Http\Controllers\TokoController;
 use App\Http\Controllers\PlatformKategoriController;
 use App\Http\Controllers\TokoPlatformController;
@@ -35,6 +39,54 @@ Route::prefix('perangkat')->group(function () {
 
     Route::delete('/{id}', [DeviceController::class, 'destroy']);
 });
+
+Route::prefix('katalog-jasa')->group(function () {
+
+    Route::get('/', [KatalogJasaController::class, 'index']);
+
+    Route::post('/', [KatalogJasaController::class, 'store']);
+
+    Route::post('/update/{id}', [KatalogJasaController::class, 'update']);
+
+    Route::delete('/{id}', [KatalogJasaController::class, 'destroy']);
+});
+
+Route::prefix('layanan-servis')->group(function () {
+
+    Route::get('/', [LayananServisController::class, 'index']);
+
+    Route::post('/', [LayananServisController::class, 'store']);
+
+    Route::patch('/{id}', [LayananServisController::class, 'update']);
+
+    Route::delete('/{id}', [LayananServisController::class, 'destroy']);
+});
+
+Route::prefix('detail-transaksi')->group(function () {
+
+    Route::get('/', [DetailTransaksiController::class, 'index']);
+
+    Route::post('/', [DetailTransaksiController::class, 'store']);
+
+    Route::patch('/{id}', [DetailTransaksiController::class, 'update']);
+
+    Route::delete('/{id}', [DetailTransaksiController::class, 'destroy']);
+
+});
+
+Route::prefix('katalog-produk')->group(function () {
+
+    Route::get('/', [KatalogProdukController::class, 'index']);
+
+    Route::post('/', [KatalogProdukController::class, 'store']);
+
+    Route::post('/update/{id}', [KatalogProdukController::class, 'update']);
+
+    Route::delete('/{id}', [KatalogProdukController::class, 'destroy']);
+
+});
+
+
 
 Route::prefix('toko')->group(function () {
 
