@@ -99,7 +99,7 @@ router.post("/", upload.single("foto_perangkat"), async (req, res) => {
         // 1. Upload Foto ke Storage
         const fileExt = file.originalname.split(".").pop();
         const fileName = `device-${req.user.id}-${Date.now()}.${fileExt}`;
-        const filePath = `perangkat/${fileName}`;
+        const filePath = `gambar/perangkat_foto_perangkat/${fileName}`;
 
         const { error: upError } = await supabase.storage
             .from("teknisiku_storage")
@@ -157,7 +157,7 @@ router.post("/:id", upload.single("foto_perangkat"), async (req, res) => {
         if (file) {
             const fileExt = file.originalname.split(".").pop();
             const fileName = `device-${id}-${Date.now()}.${fileExt}`;
-            const filePath = `perangkat/${fileName}`;
+            const filePath = `gambar/perangkat_foto_perangkat/${fileName}`;
 
             const { error: upError } = await supabase.storage
                 .from("teknisiku_storage")
