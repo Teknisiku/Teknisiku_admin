@@ -5,94 +5,156 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
+
 class CabangController extends Controller
 {
-    /**
-     * List Data Cabang
-     */
-    public function index(Request $request)
+    protected $gatewayUrl;
+
+    public function __construct()
     {
-        // Ambil token dari header Authorization (Scramble) atau Session
-        $token = $request->bearerToken() ?? session('access_token');
-        if (!$token) return response()->json(['message' => 'Unauthorized'], 401);
 
-        $response = Http::withToken($token)
-            ->get('http://localhost:3000/api/cabang');
-
-        return response()->json($response->json(), $response->status());
+        $this->gatewayUrl =
+            env('GATEWAY_URL', 'http://localhost:3000/api')
+            . '/cabang'; 
     }
 
     /**
-     * Tambah Cabang
-     * @bodyParam id_owner string uuid Required ID Owner.
-     * @bodyParam nama_cabang string Required Nama Cabang.
-     * @bodyParam no_telp_cabang string Required No Telp Cabang.
-     * @bodyParam alamat_lengkap string Required Alamat Lengkap.
-     * @bodyParam koordinat_gps string Required Titik Koordinat GPS.
+     * List Semua Cabang
+     */
+    public function index()
+    {
+        $token = session('access_token');
+
+        $response = Http::withToken($token)
+            ->get($this->gatewayUrl);
+
+        return response()->json(
+            $response->json(),
+            $response->status()
+        );
+    }
+
+    /**
+     * Tambah Cabang Baru
      */
     public function store(Request $request)
     {
-
-        $validated = $request->validate([
-            'id_toko'        => 'required|uuid',
-            'id_owner'       => 'required|uuid',
-            'nama_cabang'    => 'required|string',
+        // Validasi input
+        $request->validate([
+            'id_toko' => 'required|string',
+            'id_owner' => 'required|string',
+            'nama_cabang' => 'required|string',
             'no_telp_cabang' => 'required|string',
             'alamat_lengkap' => 'required|string',
-            'koordinat_gps'  => 'required|string',
+            'koordinat_gps' => 'nullable|string',
+            'gambar' => 'nullable|image|mimes:jpg,jpeg,png|max:2048', // Maks 2MB
         ]);
 
-        $token = $request->bearerToken() ?? session('access_token');
-        if (!$token) return response()->json(['message' => 'Unauthorized'], 401);
+        $token = session('access_token');
 
-        // Kirim data ke Express Gateway (Node.js)
-        $response = Http::withToken($token)
-            ->post('http://localhost:3000/api/cabang', $validated);
+        $pendingRequest = Http::withToken($token)
+            ->asMultipart();
 
-        return response()->json($response->json(), $response->status());
+        // Upload gambar jika ada
+        if ($request->hasFile('gambar')) {
+            $pendingRequest->attach(
+                'gambar',
+                file_get_contents($request->file('gambar')),
+                $request->file('gambar')->getClientOriginalName()
+            );
+        }
+
+        $payload = [
+            'id_toko' => $request->id_toko,
+            'id_owner' => $request->id_owner,
+            'nama_cabang' => $request->nama_cabang,
+            'no_telp_cabang' => $request->no_telp_cabang,
+            'alamat_lengkap' => $request->alamat_lengkap,
+        ];
+
+        if ($request->filled('koordinat_gps')) {
+            $payload['koordinat_gps'] = $request->koordinat_gps;
+        }
+
+        $response = $pendingRequest->post($this->gatewayUrl, $payload);
+
+        return response()->json(
+            $response->json(),
+            $response->status()
+        );
     }
 
     /**
-     * Update Cabang
-     * @bodyParam nama_cabang string Nama Cabang.
-     * @bodyParam no_telp_cabang string No Telp Cabang.
-     * @bodyParam alamat_lengkap string Alamat Lengkap.
-     * @bodyParam koordinat_gps string Titik Koordinat GPS.
-     * @bodyParam status_approval string Status Approval.
-     * @bodyParam status_toko string Status Toko.
+     * Update Data Cabang
      */
     public function update(Request $request, $id)
     {
-
-        $validated = $request->validate([
-            'nama_cabang'     => 'nullable|string',
-            'no_telp_cabang'  => 'nullable|string',
-            'alamat_lengkap'  => 'nullable|string',
-            'koordinat_gps'   => 'nullable|string',
-            'status_approval' => 'nullable|string',
-            'status_toko'     => 'nullable|string',
+        // Validasi input
+        $request->validate([
+            'nama_cabang' => 'sometimes|string',
+            'no_telp_cabang' => 'sometimes|string',
+            'alamat_lengkap' => 'sometimes|string',
+            'koordinat_gps' => 'nullable|string',
+            'status_approval' => 'sometimes|string',
+            'status_toko' => 'sometimes|string',
+            'gambar' => 'nullable|image|mimes:jpg,jpeg,png|max:2048', // Maks 2MB
         ]);
 
-        $token = $request->bearerToken() ?? session('access_token');
-        if (!$token) return response()->json(['message' => 'Unauthorized'], 401);
+        $token = session('access_token');
 
-        $response = Http::withToken($token)
-            ->put("http://localhost:3000/api/cabang/{$id}", $validated);
+        $pendingRequest = Http::withToken($token)
+            ->asMultipart();
 
-        return response()->json($response->json(), $response->status());
+        // Upload gambar baru jika ada
+        if ($request->hasFile('gambar')) {
+            $pendingRequest->attach(
+                'gambar',
+                file_get_contents($request->file('gambar')),
+                $request->file('gambar')->getClientOriginalName()
+            );
+        }
+
+        $payload = [];
+        $allowedFields = [
+            'nama_cabang', 
+            'no_telp_cabang', 
+            'alamat_lengkap', 
+            'koordinat_gps', 
+            'status_approval', 
+            'status_toko'
+        ];
+
+        foreach ($allowedFields as $field) {
+            if ($request->has($field)) {
+                $payload[$field] = $request->input($field);
+            }
+        }
+
+        // Karena di Node.js kamu pakai router.put("/:id"), kita gunakan method spoofing ?_method=PUT
+        $response = $pendingRequest->post(
+            "{$this->gatewayUrl}/{$id}?_method=PUT",
+            $payload
+        );
+
+        return response()->json(
+            $response->json(),
+            $response->status()
+        );
     }
 
     /**
      * Hapus Cabang
      */
-    public function destroy(Request $request, $id)
+    public function destroy($id)
     {
-        $token = $request->bearerToken() ?? session('access_token');
-        if (!$token) return response()->json(['message' => 'Unauthorized'], 401);
+        $token = session('access_token');
 
         $response = Http::withToken($token)
-            ->delete("http://localhost:3000/api/cabang/{$id}");
+            ->delete("{$this->gatewayUrl}/{$id}");
 
-        return response()->json($response->json(), $response->status());
+        return response()->json(
+            $response->json(),
+            $response->status()
+        );
     }
 }
