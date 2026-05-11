@@ -7,6 +7,7 @@ const cors = require('cors');
 
 app.use(cors());
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
 
 // Import Route
@@ -19,6 +20,8 @@ const tokoPlatformRoute = require('./api/toko-platform');
 
 const teknisiRoute = require("./api/teknisi");
 const transaksiRoute = require("./api/transaksi");
+const cabangRoute = require('./api/cabang');
+const jamOperasionalRoutes = require("./api/jam_operasional");
 const laporanRoute = require("./api/laporan");
 
 // Gunakan Route
@@ -32,6 +35,8 @@ app.use('/api/toko-platform', tokoPlatformRoute);
 app.use('/api/user', authenticateToken, userRoutes);
 app.use("/api/teknisi", teknisiRoute);
 app.use("/api/transaksi", authenticateToken, transaksiRoute);
+app.use('/api/cabang', cabangRoute);
+app.use("/api/jam_operasional", jamOperasionalRoutes);
 app.use("/api/laporan", authenticateToken, laporanRoute);
 
 // Menggunakan '0.0.0.0' agar Express menerima koneksi dari IP mana pun (termasuk emulator)

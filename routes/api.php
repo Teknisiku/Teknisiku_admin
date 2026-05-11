@@ -10,6 +10,8 @@ use App\Http\Controllers\PlatformKategoriController;
 use App\Http\Controllers\TokoPlatformController;
 use App\Http\Controllers\TeknisiController;
 use App\Http\Controllers\TransaksiController;
+use App\Http\Controllers\CabangController;
+use App\Http\Controllers\JamOperasionalController;
 use App\Http\Controllers\LaporanController;
 
 Route::post('/auth/login', [AuthController::class, 'login']);
@@ -87,6 +89,15 @@ Route::post('/transaksi', [TransaksiController::class, 'store']);
 Route::patch('/transaksi/{id}', [TransaksiController::class, 'update']);
 Route::delete('/transaksi/{id}', [TransaksiController::class, 'destroy']);
 
+Route::get('/cabang', [CabangController::class, 'index']);
+Route::post('/cabang', [CabangController::class, 'store']);
+Route::post('/cabang/{id}', [CabangController::class, 'update']);
+Route::delete('/cabang/{id}', [CabangController::class, 'destroy']);
+
+Route::get('/jam-operasional', [JamOperasionalController::class, 'index']);
+Route::post('/jam-operasional', [JamOperasionalController::class, 'store']);
+Route::put('/jam-operasional/{id}', [JamOperasionalController::class, 'update']);
+Route::delete('/jam-operasional/{id}', [JamOperasionalController::class, 'destroy']);
 Route::get('/laporan', [LaporanController::class, 'index']);
 Route::get('/laporan/{id}', [LaporanController::class, 'show']);
 Route::post('/laporan', [LaporanController::class, 'store']);
