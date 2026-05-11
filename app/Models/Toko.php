@@ -8,17 +8,17 @@ class Toko extends Model
 {
     protected $table = 'toko';
     protected $primaryKey = 'id_toko';
-    public $incrementing = false;
+    public $incrementing = false; // Karena id_toko adalah UUID
     protected $keyType = 'string';
-    public $timestamps = true;
 
     protected $fillable = [
-        'id_toko',
         'nama_toko',
         'logo_toko',
         'deskripsi',
-        'surat_izin_usaha'
+        'surat_izin_usaha',
     ];
 
-    const UPDATED_AT = null; // Karena di tabel hanya ada created_at
+    // Matikan updated_at karena di screenshot hanya ada created_at
+    const UPDATED_AT = null;
+    const CREATED_AT = 'created_at';
 }

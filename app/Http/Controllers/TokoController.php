@@ -4,99 +4,93 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
 class TokoController extends Controller
 {
-    protected $gatewayUrl;
+    private $gatewayUrl = 'http://localhost:3000/api/auth/toko';
 
-    public function __construct()
-    {
-        $this->gatewayUrl = rtrim(env('GATEWAY_URL', 'http://localhost:3000/api/toko'), '/');
-    }
-
+    // Mendapatkan semua data toko
     public function index()
     {
-        try {
-            $response = Http::get($this->gatewayUrl);
-            return response()->json($response->json(), $response->status());
-        } catch (\Exception $e) {
-            return response()->json(['message' => 'Gateway tidak merespon'], 503);
+        $response = Http::get($this->gatewayUrl);
+        
+        if ($response->successful()) {
+            return response()->json($response->json(), 200);
         }
+
+        return response()->json(['message' => 'Gagal mengambil data toko'], $response->status());
     }
 
+    // Menyimpan Toko Baru (POST)
     public function store(Request $request)
     {
         $request->validate([
-            'nama_toko' => 'required|string|max:255',
-            'logo_toko' => 'nullable|file|image|max:2048',
-            'deskripsi' => 'nullable|string',
-            'surat_izin_usaha' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
+            'nama_toko'        => 'required|string',
+            'deskripsi'        => 'nullable|string',
+            'logo_toko'        => 'required|image|max:2048',
+            'surat_izin_usaha' => 'required|image|mimes:pdf,jpg,png,jpeg|max:2048',
         ]);
 
-        try {
-            $pendingRequest = Http::asMultipart()->timeout(60); // Timeout lebih lama untuk upload
-
-            if ($request->hasFile('logo_toko')) {
-                $pendingRequest->attach(
-                    'logo_toko', 
-                    fopen($request->file('logo_toko')->getRealPath(), 'r'), 
-                    $request->file('logo_toko')->getClientOriginalName()
-                );
-            }
-
-            if ($request->hasFile('surat_izin_usaha')) {
-                $pendingRequest->attach(
-                    'surat_izin_usaha', 
-                    fopen($request->file('surat_izin_usaha')->getRealPath(), 'r'), 
-                    $request->file('surat_izin_usaha')->getClientOriginalName()
-                );
-            }
-
-            $response = $pendingRequest->post($this->gatewayUrl, [
-                'nama_toko' => $request->nama_toko,
-                'deskripsi' => $request->deskripsi ?? '',
-            ]);
-
-            return response()->json($response->json(), $response->status());
-        } catch (\Exception $e) {
-            Log::error("Laravel Gateway Error: " . $e->getMessage());
-            return response()->json(['message' => 'Gagal menghubungi service backend'], 503);
-        }
+        return $this->sendToGateway('post', $this->gatewayUrl, $request);
     }
 
+    // Mengupdate Toko (PATCH)
     public function update(Request $request, $id)
     {
-        try {
-            $pendingRequest = Http::asMultipart()->timeout(60);
+        $request->validate([
+            'nama_toko'        => 'required|string',
+            'deskripsi'        => 'nullable|string',
+            'logo_toko'        => 'nullable|image|max:2048',
+            'surat_izin_usaha' => 'nullable|image|mimes:pdf,jpg,png,jpeg|max:2048',
+        ]);
 
-            if ($request->hasFile('logo_toko')) {
-                $pendingRequest->attach('logo_toko', fopen($request->file('logo_toko')->getRealPath(), 'r'), $request->file('logo_toko')->getClientOriginalName());
-            }
-
-            if ($request->hasFile('surat_izin_usaha')) {
-                $pendingRequest->attach('surat_izin_usaha', fopen($request->file('surat_izin_usaha')->getRealPath(), 'r'), $request->file('surat_izin_usaha')->getClientOriginalName());
-            }
-
-            // Spoofing PATCH via POST karena PHP/Node multipart sering bermasalah di PATCH murni
-            $response = $pendingRequest->post("{$this->gatewayUrl}/{$id}?_method=PATCH", [
-                'nama_toko' => $request->nama_toko,
-                'deskripsi' => $request->deskripsi,
-            ]);
-
-            return response()->json($response->json(), $response->status());
-        } catch (\Exception $e) {
-            return response()->json(['message' => 'Gagal update data'], 503);
-        }
+        return $this->sendToGateway('patch', $this->gatewayUrl . '/' . $id, $request);
     }
 
+    // Fungsi Helper untuk Handle Multipart Request ke Express
+    private function sendToGateway($method, $url, $request)
+    {
+        $token = session('access_token') ?? $request->bearerToken();
+        $client = Http::withToken($token);
+
+        if ($request->hasFile('logo_toko')) {
+            $file = $request->file('logo_toko');
+            $client->attach('logo_toko', file_get_contents($file->getRealPath()), $file->getClientOriginalName());
+        }
+
+        if ($request->hasFile('surat_izin_usaha')) {
+            $file = $request->file('surat_izin_usaha');
+            $client->attach('surat_izin_usaha', file_get_contents($file->getRealPath()), $file->getClientOriginalName());
+        }
+
+        $response = $client->$method($url, $request->except(['logo_toko', 'surat_izin_usaha', '_token', '_method']));
+
+        // Mengembalikan respon JSON, bukan redirect back()
+        if ($response->successful()) {
+            return response()->json([
+                'message' => 'Berhasil memproses data toko.',
+                'data' => $response->json() // Meneruskan data dari Express
+            ], $response->status());
+        }
+
+        return response()->json([
+            'message' => $response->json()['message'] ?? 'Gagal menghubungi server.',
+            'errors' => $response->json()
+        ], $response->status() == 0 ? 500 : $response->status());
+    }
+
+    // Menghapus Toko (DELETE)
     public function destroy($id)
     {
-        try {
-            $response = Http::delete("{$this->gatewayUrl}/{$id}");
-            return response()->json($response->json(), $response->status());
-        } catch (\Exception $e) {
-            return response()->json(['message' => 'Gagal menghapus data'], 503);
+        $token = session('access_token') ?? request()->bearerToken();
+        $response = Http::withToken($token)->delete($this->gatewayUrl . '/' . $id);
+        
+        if ($response->successful()) {
+            return response()->json(['message' => 'Toko berhasil dihapus.'], 200);
         }
+        
+        return response()->json([
+            'message' => $response->json()['message'] ?? 'Gagal menghapus toko.'
+        ], $response->status());
     }
 }
