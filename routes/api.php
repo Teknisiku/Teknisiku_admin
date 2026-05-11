@@ -41,7 +41,7 @@ Route::prefix('katalog-jasa')->group(function () {
 
     Route::post('/', [KatalogJasaController::class, 'store']);
 
-    Route::patch('/{id}', [KatalogJasaController::class, 'update']);
+    Route::post('/update/{id}', [KatalogJasaController::class, 'update']);
 
     Route::delete('/{id}', [KatalogJasaController::class, 'destroy']);
 });
@@ -75,7 +75,7 @@ Route::prefix('katalog-produk')->group(function () {
 
     Route::post('/', [KatalogProdukController::class, 'store']);
 
-    Route::patch('/{id}', [KatalogProdukController::class, 'update']);
+    Route::post('/update/{id}', [KatalogProdukController::class, 'update']);
 
     Route::delete('/{id}', [KatalogProdukController::class, 'destroy']);
 

@@ -45,8 +45,8 @@ class KatalogProdukController extends Controller
             'id_cabang' => 'required|string',
             'nama_produk' => 'required|string',
             'deskripsi' => 'required|string',
-            'estimasi_harga' => 'required',
-            'stok' => 'required|integer',
+            'estimasi_harga' => 'required|numeric|min:0',
+            'stok' => 'required|numeric|min:0',
             'status_produk' => 'required|string',
             'gambar' => 'required|image|mimes:jpg,jpeg,png|max:2048',
             'garansi' => 'required|string',
@@ -92,13 +92,13 @@ class KatalogProdukController extends Controller
     public function update(Request $request, $id)
     {
         $request->validate([
-            'nama_produk' => 'sometimes|string',
-            'deskripsi' => 'nullable|string',
-            'estimasi_harga' => 'sometimes',
-            'stok' => 'sometimes|integer',
-            'status_produk' => 'sometimes|string',
-            'gambar' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
-            'garansi' => 'sometimes|string',
+            'nama_produk' => 'required|string',
+            'deskripsi' => 'required|string',
+            'estimasi_harga' => 'required|numeric|min:0',
+            'stok' => 'required|numeric',
+            'status_produk' => 'required|string',
+            'gambar' => 'required|image|mimes:jpg,jpeg,png|max:2048',
+            'garansi' => 'required|string',
         ]);
 
         $token = session('access_token');
@@ -116,8 +116,8 @@ class KatalogProdukController extends Controller
             );
         }
 
-        $response = $pendingRequest->post(
-            "{$this->gatewayUrl}/{$id}?_method=PATCH",
+        $response = $pendingRequest->patch(
+            "{$this->gatewayUrl}/{$id}",
             [
                 'nama_produk' => $request->nama_produk,
                 'deskripsi' => $request->deskripsi,

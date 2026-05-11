@@ -21,48 +21,6 @@ const upload = multer({
     }
 });
 
-// Middleware admin
-const isAdmin = async (req, res, next) => {
-
-    try {
-
-        if (!req.user || !req.user.id) {
-            return res.status(401).json({
-                message: "Token tidak valid"
-            });
-        }
-
-        const { data: pengguna, error } = await supabase
-            .from("pengguna")
-            .select("role")
-            .eq("id_user", req.user.id)
-            .single();
-
-        if (error || !pengguna) {
-            return res.status(403).json({
-                message: "User tidak ditemukan"
-            });
-        }
-
-        if (pengguna.role !== "admin") {
-            return res.status(403).json({
-                message: "Akses khusus admin"
-            });
-        }
-
-        next();
-
-    } catch (err) {
-
-        res.status(500).json({
-            message: "Internal Server Error"
-        });
-
-    }
-};
-
-
-
 // ======================================
 // GET semua katalog produk
 // ======================================
@@ -88,7 +46,6 @@ router.get("/", async (req, res) => {
 // ======================================
 router.post(
     "/",
-    isAdmin,
     upload.single("gambar"),
     async (req, res) => {
 
@@ -173,7 +130,6 @@ router.post(
 // ======================================
 router.patch(
     "/:id",
-    isAdmin,
     upload.single("gambar"),
     async (req, res) => {
 
@@ -249,7 +205,7 @@ router.patch(
 // ======================================
 // DELETE katalog produk
 // ======================================
-router.delete("/:id", isAdmin, async (req, res) => {
+router.delete("/:id", async (req, res) => {
 
     const { id } = req.params;
 

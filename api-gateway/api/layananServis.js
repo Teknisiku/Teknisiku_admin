@@ -7,42 +7,6 @@ const supabase = createClient(
     process.env.SUPABASE_SERVICE_ROLE_KEY,
 );
 
-// Middleware cek admin
-const isAdmin = async (req, res, next) => {
-    try {
-        if (!req.user || !req.user.id) {
-            return res.status(401).json({
-                message: "Token tidak valid",
-            });
-        }
-
-        const { data: pengguna, error } = await supabase
-            .from("pengguna")
-            .select("role")
-            .eq("id_user", req.user.id)
-            .single();
-
-        if (error || !pengguna) {
-            return res.status(403).json({
-                message: "User tidak ditemukan di sistem",
-            });
-        }
-
-        if (pengguna.role === "admin") {
-            next();
-        } else {
-            res.status(403).json({
-                message: "Akses ditolak! Khusus Admin.",
-                role_anda: pengguna.role,
-            });
-        }
-    } catch (err) {
-        res.status(500).json({
-            message: "Internal Server Error pada pengecekan role",
-        });
-    }
-};
-
 // [GET] Semua layanan servis
 router.get("/", async (req, res) => {
     const { data, error } = await supabase
@@ -59,7 +23,7 @@ router.get("/", async (req, res) => {
 });
 
 // [POST] Tambah layanan servis
-router.post("/", isAdmin, async (req, res) => {
+router.post("/", async (req, res) => {
     try {
         const {
             id_transaksi,
@@ -89,7 +53,7 @@ router.post("/", isAdmin, async (req, res) => {
 });
 
 // [PATCH] Update layanan servis
-router.patch("/:id", isAdmin, async (req, res) => {
+router.patch("/:id", async (req, res) => {
     const { id } = req.params;
 
     let updates = req.body;
@@ -126,7 +90,7 @@ router.patch("/:id", isAdmin, async (req, res) => {
 });
 
 // [DELETE] Hapus layanan servis
-router.delete("/:id", isAdmin, async (req, res) => {
+router.delete("/:id", async (req, res) => {
     const { id } = req.params;
 
     const { error } = await supabase

@@ -13,7 +13,7 @@ app.use(express.json());
 const authRoutes = require('./api/auth');
 const userRoutes = require('./api/users');
 const deviceRoutes = require('./api/devices');
-const katalogJasaRoutes = require('./api/katalogJasa');
+const katalogJasaRoutes = require('./api/katalogJasa'); 
 const layananServisRoutes = require('./api/layananServis');
 const detailTransaksiRoutes = require('./api/detailTransaksi');
 const katalogProdukRoutes = require('./api/katalogProduk');

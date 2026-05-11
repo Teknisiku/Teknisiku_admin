@@ -13,82 +13,48 @@ const supabase = createClient(
     process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
-// Upload middleware
+// ============================
+// Multer Upload
+// ============================
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: {
-        fileSize: 2 * 1024 * 1024 // 2MB
+        fileSize: 2 * 1024 * 1024
     }
 });
 
-// Middleware admin
-const isAdmin = async (req, res, next) => {
+// ============================
+// GET ALL
+// ============================
+router.get("/", async (req, res) => {
 
     try {
 
-        if (!req.user || !req.user.id) {
-            return res.status(401).json({
-                message: "Token tidak valid"
+        const { data, error } = await supabase
+            .from("katalog_jasa")
+            .select("*")
+            .order("created_at", {
+                ascending: false
             });
-        }
 
-        const { data: pengguna, error } = await supabase
-            .from("pengguna")
-            .select("role")
-            .eq("id_user", req.user.id)
-            .single();
+        if (error) throw error;
 
-        if (error || !pengguna) {
-            return res.status(403).json({
-                message: "User tidak ditemukan"
-            });
-        }
-
-        if (pengguna.role !== "admin") {
-            return res.status(403).json({
-                message: "Akses khusus admin"
-            });
-        }
-
-        next();
+        res.status(200).json(data);
 
     } catch (err) {
 
         res.status(500).json({
-            message: "Internal Server Error"
+            error: err.message
         });
 
     }
-};
-
-
-
-// ======================================
-// GET semua katalog jasa
-// ======================================
-router.get("/", async (req, res) => {
-
-    const { data, error } = await supabase
-        .from("katalog_jasa")
-        .select("*");
-
-    if (error) {
-        return res.status(400).json({
-            error: error.message
-        });
-    }
-
-    res.json(data || []);
 });
 
-
-
-// ======================================
-// POST katalog jasa
-// ======================================
+// ============================
+// POST
+// ============================
 router.post(
     "/",
-    isAdmin,
     upload.single("gambar"),
     async (req, res) => {
 
@@ -105,7 +71,7 @@ router.post(
 
             let gambar = null;
 
-            // Upload gambar
+            // upload gambar
             if (req.file) {
 
                 const fileName =
@@ -115,7 +81,8 @@ router.post(
                     .storage
                     .from("teknisiku_storage")
                     .upload(fileName, req.file.buffer, {
-                        contentType: req.file.mimetype
+                        contentType: req.file.mimetype,
+                        upsert: true
                     });
 
                 if (uploadError) {
@@ -132,7 +99,6 @@ router.post(
                 gambar = publicUrlData.publicUrl;
             }
 
-            // Simpan database
             const { data, error } = await supabase
                 .from("katalog_jasa")
                 .insert([
@@ -148,9 +114,7 @@ router.post(
                 ])
                 .select();
 
-            if (error) {
-                throw error;
-            }
+            if (error) throw error;
 
             res.status(201).json(data[0]);
 
@@ -164,14 +128,11 @@ router.post(
     }
 );
 
-
-
-// ======================================
-// PATCH katalog jasa
-// ======================================
+// ============================
+// PATCH
+// ============================
 router.patch(
     "/:id",
-    isAdmin,
     upload.single("gambar"),
     async (req, res) => {
 
@@ -179,13 +140,30 @@ router.patch(
 
             const { id } = req.params;
 
-            let updates = req.body;
+            let updates = {};
 
-            delete updates.id_katalog_jasa;
-            delete updates.created_at;
-            delete updates.updated_at;
+            // field text
+            if (req.body.nama_layanan) {
+                updates.nama_layanan = req.body.nama_layanan;
+            }
 
-            // Upload gambar baru
+            if (req.body.estimasi_harga) {
+                updates.estimasi_harga = req.body.estimasi_harga;
+            }
+
+            if (req.body.deskripsi) {
+                updates.deskripsi = req.body.deskripsi;
+            }
+
+            if (req.body.status_jasa) {
+                updates.status_jasa = req.body.status_jasa;
+            }
+
+            if (req.body.garansi) {
+                updates.garansi = req.body.garansi;
+            }
+
+            // upload gambar baru
             if (req.file) {
 
                 const fileName =
@@ -195,7 +173,8 @@ router.patch(
                     .storage
                     .from("teknisiku_storage")
                     .upload(fileName, req.file.buffer, {
-                        contentType: req.file.mimetype
+                        contentType: req.file.mimetype,
+                        upsert: true
                     });
 
                 if (uploadError) {
@@ -218,19 +197,9 @@ router.patch(
                 .eq("id_katalog_jasa", id)
                 .select();
 
-            if (error) {
-                return res.status(400).json({
-                    error: error.message
-                });
-            }
+            if (error) throw error;
 
-            if (!data || data.length === 0) {
-                return res.status(404).json({
-                    message: "Katalog jasa tidak ditemukan"
-                });
-            }
-
-            res.json(data[0]);
+            res.status(200).json(data[0]);
 
         } catch (err) {
 
@@ -242,29 +211,33 @@ router.patch(
     }
 );
 
+// ============================
+// DELETE
+// ============================
+router.delete("/:id", async (req, res) => {
 
+    try {
 
-// ======================================
-// DELETE katalog jasa
-// ======================================
-router.delete("/:id", isAdmin, async (req, res) => {
+        const { id } = req.params;
 
-    const { id } = req.params;
+        const { error } = await supabase
+            .from("katalog_jasa")
+            .delete()
+            .eq("id_katalog_jasa", id);
 
-    const { error } = await supabase
-        .from("katalog_jasa")
-        .delete()
-        .eq("id_katalog_jasa", id);
+        if (error) throw error;
 
-    if (error) {
-        return res.status(400).json({
-            error: error.message
+        res.status(200).json({
+            message: "Katalog jasa berhasil dihapus"
         });
-    }
 
-    res.json({
-        message: "Katalog jasa berhasil dihapus"
-    });
+    } catch (err) {
+
+        res.status(500).json({
+            error: err.message
+        });
+
+    }
 });
 
 module.exports = router;

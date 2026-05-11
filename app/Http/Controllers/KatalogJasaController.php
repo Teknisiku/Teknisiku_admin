@@ -90,12 +90,12 @@ class KatalogJasaController extends Controller
     public function update(Request $request, $id)
     {
         $request->validate([
-            'nama_layanan' => 'sometimes|string',
-            'estimasi_harga' => 'sometimes',
-            'deskripsi' => 'nullable|string',
-            'status_jasa' => 'sometimes|string',
-            'gambar' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
-            'garansi' => 'sometimes|string',
+            'nama_layanan' => 'required|string',
+            'estimasi_harga' => 'required|numeric|min:0',
+            'deskripsi' => 'required|string',
+            'status_jasa' => 'required|string',
+            'gambar' => 'required|image|mimes:jpg,jpeg,png|max:2048',
+            'garansi' => 'required|string',
         ]);
 
         $token = session('access_token');
@@ -113,8 +113,8 @@ class KatalogJasaController extends Controller
             );
         }
 
-        $response = $pendingRequest->post(
-            "{$this->gatewayUrl}/{$id}?_method=PATCH",
+        $response = $pendingRequest->patch(
+            "{$this->gatewayUrl}/{$id}",
             [
                 'nama_layanan' => $request->nama_layanan,
                 'estimasi_harga' => $request->estimasi_harga,
