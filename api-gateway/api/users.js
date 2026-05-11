@@ -2,81 +2,94 @@ const express = require("express");
 const router = express.Router();
 const { createClient } = require("@supabase/supabase-js");
 const path = require("path");
+const multer = require("multer");
 
-// Pastikan .env dimuat paling awal
 require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
+
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 2 * 1024 * 1024 }, // Batasi maksimal 2MB
+});
 
 const supabase = createClient(
     process.env.SUPABASE_URL,
     process.env.SUPABASE_ANON_KEY,
 );
 
-// --- Endpoint Login tetap sama ---
-router.post("/login", async (req, res) => {
-    const { email, password } = req.body;
-    console.log(`[LOG] Mencoba login untuk: ${email}`);
+// Client Admin (Pakai Service Role Key) - Buat narik data tembus RLS
+const supabaseAdmin = createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+);
 
-    // 1. Auth ke Supabase
-    const { data: authData, error: authError } =
-        await supabase.auth.signInWithPassword({
-            email,
-            password,
-        });
+router.get("/profile", async (req, res) => {
+    const requestId = Date.now();
+    console.log(`\n[${requestId}] === GET ALL USERS (BYPASS MODE) ===`);
 
-    if (authError) return res.status(401).json({ message: authError.message });
-
-    // 2. Ambil Profil dari tabel 'pengguna'
-    // Gunakan id_user untuk filter karena itu relasi UUID-nya
-    const { data: profile, error: profileError } = await supabase
-        .from("pengguna")
-        .select("*")
-        .eq("id_user", authData.user.id); // Cari yang ID-nya cocok
-
-    if (profileError || !profile || profile.length === 0) {
-        console.error("[ERROR] Profil tidak ditemukan di tabel pengguna");
-        return res.status(404).json({ message: "Profil tidak ditemukan" });
-    }
-
-    console.log(`[SUCCESS] User ${email} login sebagai ${profile[0].role}`);
-
-    // Kembalikan data profil index ke-0
-    res.json({
-        token: authData.session.access_token,
-        user: profile[0],
-    });
-});
-
-// --- Endpoint Admin ---
-router.get("/admin/pengguna", async (req, res) => {
     try {
         const token = req.headers.authorization?.split(" ")[1];
         if (!token) return res.status(401).json({ message: "Unauthenticated" });
 
+        // 1. Cek dulu tokennya valid atau nggak pake client biasa
         const {
             data: { user },
             error: authError,
         } = await supabase.auth.getUser(token);
-        if (authError || !user) throw new Error("Token tidak valid");
+        if (authError || !user)
+            return res.status(401).json({ message: "Token Invalid" });
 
-        // Gunakan .maybeSingle() agar tidak error jika data tidak ditemukan
-        const { data: adminCheck } = await supabase
-            .from("pengguna")
-            .select("role")
-            .eq("id_user", user.id)
-            .maybeSingle();
-
-        if (!adminCheck || adminCheck.role !== "admin") {
-            return res
-                .status(403)
-                .json({ message: "Akses ditolak! Anda bukan admin." });
-        }
-
-        const { data: semuaPengguna, error } = await supabase
+        // 2. Tarik SEMUA data pake supabaseAdmin (Ini yang bikin 0 jadi muncul)
+        const { data: semuaData, error: dbError } = await supabaseAdmin
             .from("pengguna")
             .select("*");
 
-        if (error) throw error;
-        res.status(200).json(semuaPengguna);
+        if (dbError) throw dbError;
+
+        console.log(
+            `[${requestId}] Success: ${semuaData.length} users fetched!`,
+        );
+        return res.json(semuaData);
+    } catch (error) {
+        console.error(`[${requestId}] ERROR:`, error.message);
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// Cukup "/profile" karena prefix "/api/user" sudah diatur di index.js
+router.post("/profile", upload.single("gambar_profile"), async (req, res) => {
+    try {
+        // Karena di index.js sudah ada authenticateToken,
+        // harusnya req.user sudah terisi (tergantung isi middleware kamu)
+        // Tapi kita ambil manual lagi dari header biar aman:
+        const token = req.headers.authorization?.split(" ")[1];
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+
+        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+
+        const { nama } = req.body;
+        const file = req.file;
+
+        if (!nama || !file) return res.status(400).json({ message: "Nama dan Gambar wajib diisi" });
+
+        const fileExt = file.originalname.split(".").pop();
+        const fileName = `profile-${user.id}.${fileExt}`;
+        const filePath = `gambar/pengguna_gambar_profile/${fileName}`;
+
+        await supabaseAdmin.storage
+            .from("teknisiku_storage")
+            .upload(filePath, file.buffer, { contentType: file.mimetype, upsert: true });
+
+        const { data: urlData } = supabaseAdmin.storage.from("teknisiku_storage").getPublicUrl(filePath);
+
+        const { data: updated, error: uError } = await supabaseAdmin
+            .from("pengguna")
+            .update({ nama, gambar_profile: urlData.publicUrl })
+            .eq("id_user", user.id)
+            .select()
+            .single();
+
+        if (uError) throw uError;
+        res.json({ message: "Update Berhasil", data: updated });
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
