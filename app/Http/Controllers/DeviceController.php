@@ -16,7 +16,8 @@ class DeviceController extends Controller
 
     public function __construct()
     {
-        $this->gatewayUrl = env('GATEWAY_URL', 'http://localhost:3000/api/perangkat');
+        // Menghapus trailing slash agar URL tidak double slash
+        $this->gatewayUrl = rtrim(env('GATEWAY_URL', 'http://localhost:3000/api/perangkat'), '/');
     }
 
     /**
@@ -60,48 +61,63 @@ class DeviceController extends Controller
     /**
      * Tambah Perangkat Baru
      * @authenticated
+     * @bodyParam foto_perangkat file required Gambar perangkat laptop.
      */
     public function store(Request $request)
     {
-        // Validasi ini yang membuat Scribe menampilkan input field otomatis
-        $validated = $request->validate([
+        $request->validate([
             'nama' => 'required|string',
-            'deskripsi' => 'nullable|string',
-            'merk' => 'nullable|string',
-            'model' => 'nullable|string',
-            'serial_number' => 'nullable|string',
+            'deskripsi' => 'required|string',
+            'merk' => 'required|string',
+            'model' => 'required|string',
+            'serial_number' => 'required|string',
+            'foto_perangkat' => 'required|image|mimes:jpeg,png,jpg|max:2048',
         ]);
 
-        $token = session('access_token');
-        $response = Http::withToken($token)->post($this->gatewayUrl, $validated);
+        $token = session('access_token') ?? $request->bearerToken();
+
+        // Mengirim data multipart (Form Data) ke Express
+        $response = Http::withToken($token)
+            ->attach(
+                'foto_perangkat',
+                file_get_contents($request->file('foto_perangkat')),
+                $request->file('foto_perangkat')->getClientOriginalName()
+            )
+            ->post($this->gatewayUrl, $request->except('foto_perangkat'));
 
         return response()->json($response->json(), $response->status());
     }
 
-    /**
-     * Update Data Perangkat
-     *
-     * @authenticated
-     * @urlParam id string required ID Perangkat (UUID). Example: 3755895b-3e4d-410b-b3ec-8dca61af07c0
-     */
     public function update(Request $request, $id)
     {
-        // VALIDASI INI WAJIB ADA agar Scribe memunculkan form input di dokumentasi
-        $validated = $request->validate([
+        // 1. Validasi Input Laravel
+        $request->validate([
             'nama' => 'sometimes|string',
-            'deskripsi' => 'sometimes|string',
-            'merk' => 'sometimes|string',
-            'model' => 'sometimes|string',
             'status' => 'sometimes|string',
+            'foto_perangkat' => 'sometimes|image|mimes:jpeg,png,jpg|max:2048',
         ]);
 
-        // Tetap gunakan trim untuk status agar tidak melanggar constraint DB
-        if (isset($validated['status'])) {
-            $validated['status'] = trim($validated['status']);
+        $token = session('access_token') ?? $request->bearerToken();
+
+        // 2. Siapkan Request Multipart
+        $api = Http::asMultipart()->withToken($token);
+
+        // Lampirkan file jika ada
+        if ($request->hasFile('foto_perangkat')) {
+            $api->attach(
+                'foto_perangkat',
+                file_get_contents($request->file('foto_perangkat')),
+                $request->file('foto_perangkat')->getClientOriginalName()
+            );
         }
 
-        $token = session('access_token');
-        $response = Http::withToken($token)->patch("{$this->gatewayUrl}/{$id}", $validated);
+        // 3. Tembak ke Express
+        $url = "{$this->gatewayUrl}/{$id}";
+
+        $response = $api->post($url, array_merge(
+            $request->except(['foto_perangkat', '_method']),
+            ['_method' => 'PATCH'] // Tetap kirim spoofing sebagai identitas update
+        ));
 
         return response()->json($response->json(), $response->status());
     }
