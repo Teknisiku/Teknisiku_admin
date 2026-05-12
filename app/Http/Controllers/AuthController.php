@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 // use Illuminate\Support\Facades\Session;
+use Inertia\Inertia;
 
 class AuthController extends Controller
 {
@@ -39,6 +40,11 @@ class AuthController extends Controller
             : view('admin.users', compact('users'));
     }
 
+    public function showLogin()
+    {
+        return Inertia::render('auth/login');
+    }
+
     public function login(Request $request)
     {
         $request->validate([
@@ -46,26 +52,39 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
+        // 1. Tembak API Express kamu
         $response = Http::post('http://localhost:3000/api/auth/login', $request->all());
 
         if ($response->successful()) {
             $data = $response->json();
-            $accessToken = $data['token'] ?? null;
 
+            // 2. Simpan session untuk keperluan Web/Inertia
             session([
                 'admin' => $data['user'],
-                'access_token' => $accessToken,
+                'access_token' => $data['token'] ?? null,
                 'is_logged_in' => true
             ]);
 
-            return $request->wantsJson()
-                ? response()->json($data)
-                : redirect()->intended('/admin/users');
+            // --- LOGIKA CERDAS DISINI ---
+            // Jika yang request adalah Scramble/API (minta JSON)
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'message' => 'Login Berhasil (API Mode)',
+                    'user' => $data['user'],
+                    'token' => $data['token']
+                ], 200);
+            }
+
+            // Jika yang request adalah Browser/Inertia (Web Mode)
+            return redirect()->intended('/dashboard');
         }
 
-        return $request->wantsJson()
-            ? response()->json(['message' => 'Login gagal.'], 401)
-            : back()->withErrors(['email' => 'Kredensial salah.']);
+        // --- RESPON JIKA GAGAL ---
+        if ($request->wantsJson()) {
+            return response()->json(['message' => 'Kredensial salah.'], 401);
+        }
+
+        return back()->withErrors(['email' => 'Email atau password salah.']);
     }
 
     public function logout(Request $request)
@@ -78,12 +97,6 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect('/login')->with('status', 'Berhasil logout.');
-    }
-
-    public function showLogin()
-    {
-        // Pastikan kamu punya file resources/views/auth/login.blade.php
-        return view('auth.login');
     }
 
     // Tambahkan di dalam class AuthController

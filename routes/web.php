@@ -16,19 +16,19 @@ Route::get('/', function () {
 
 Route::get('/admin/users', [AuthController::class, 'index'])->name('admin.users');
 
+// Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+// Route::post('/login', [AuthController::class, 'login']);
+// Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-Route::get('/dashboard', function () {
-    return Inertia::render('dashboard', [
-        'auth' => [
-            'user' => ['name' => 'Riko'] // Nanti ambil dari auth() sebenarnya
-        ],
-        'stats' => [
-            'total_service' => 120,
-            'completed' => 95,
-            'pending' => 25
-        ]
-    ]);
+// Dashboard hanya bisa dibuka jika session 'is_logged_in' ada
+Route::middleware(['web'])->group(function () {
+    Route::get('/dashboard', function () {
+        if (!session('is_logged_in')) return redirect('/login');
+        return Inertia::render('dashboard'); // File dashboard.jsx kamu
+    });
 });
