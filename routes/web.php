@@ -33,9 +33,33 @@ Route::middleware(['web'])->group(function () {
     });
 });
 
-Route::get('/dashboard', function () {
-    // Memanggil file dashboard.jsx di folder js/Pages
-    return Inertia::render('dashboard', [
-        'user' => session('admin'), // Mengirim data user dari session ke React
-    ]);
-})->middleware(['web']);
+Route::middleware(['web'])->group(function () {
+
+    // Halaman Dashboard
+    Route::get('/dashboard', function () {
+        return Inertia::render('dashboard', [
+            'user' => session('admin'),
+        ]);
+    })->name('dashboard');
+
+    // Halaman Pengajuan Toko
+    Route::get('/pengajuan', function () {
+        return Inertia::render('pengajuan', [
+            'user' => session('admin'),
+        ]);
+    })->name('pengajuan');
+
+    // Halaman Daftar Toko (DaftarToko)
+    Route::get('/daftartoko', function () {
+        return Inertia::render('daftartoko', [
+            'user' => session('admin'),
+        ]);
+    })->name('daftartoko');
+
+    // Halaman Pengaturan
+    Route::get('/pengaturan', function () {
+        return Inertia::render('pengaturan', [
+            'user' => session('admin'),
+        ]);
+    })->name('pengaturan');
+});

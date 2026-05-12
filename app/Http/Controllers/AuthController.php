@@ -52,22 +52,17 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
-        // 1. Tembak API Express kamu
+        // 1. Tembak API Express
         $response = Http::post('http://localhost:3000/api/auth/login', $request->all());
 
         if ($response->successful()) {
             $data = $response->json();
 
-            // 2. Simpan session untuk keperluan Web/Inertia
-            session([
-                'admin' => $data['user'], // Kunci ini harus sama dengan di HandleInertiaRequests
-                'access_token' => $data['token'],
-                'is_logged_in' => true
-            ]);
-
             // --- LOGIKA CERDAS DISINI ---
-            // Jika yang request adalah Scramble/API (minta JSON)
+
+            // A. JIKA REQUEST DARI API/SCRAMBLE
             if ($request->wantsJson()) {
+                // Berikan akses login tanpa peduli role (karena ini API murni)
                 return response()->json([
                     'message' => 'Login Berhasil (API Mode)',
                     'user' => $data['user'],
@@ -75,11 +70,25 @@ class AuthController extends Controller
                 ], 200);
             }
 
-            // Jika yang request adalah Browser/Inertia (Web Mode)
+            // B. JIKA REQUEST DARI BROWSER/INERTIA (Dashboard Admin)
+            // Cek Role khusus untuk akses Dashboard
+            if ($data['user']['role'] !== 'admin') {
+                return back()->withErrors([
+                    'email' => 'Akses ditolak. Halaman ini hanya untuk Administrator.'
+                ]);
+            }
+
+            // Jika dia admin, simpan session dan lanjut ke dashboard
+            session([
+                'admin' => $data['user'],
+                'access_token' => $data['token'],
+                'is_logged_in' => true
+            ]);
+
             return redirect()->intended('/dashboard');
         }
 
-        // --- RESPON JIKA GAGAL ---
+        // --- RESPON JIKA GAGAL (Salah Password/Email) ---
         if ($request->wantsJson()) {
             return response()->json(['message' => 'Kredensial salah.'], 401);
         }

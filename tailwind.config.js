@@ -15,7 +15,7 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                sans: ["Figtree", ...defaultTheme.fontFamily.sans],
+                sans: ["inter", ...defaultTheme.fontFamily.sans],
             },
             colors: {
                 "deep-blue": "#0f172a", // Navy gelap buat Dashboard
