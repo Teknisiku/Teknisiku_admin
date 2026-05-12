@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 // use Illuminate\Support\Facades\Session;
+use Inertia\Inertia;
 
 class AuthController extends Controller
 {
@@ -39,6 +40,11 @@ class AuthController extends Controller
             : view('admin.users', compact('users'));
     }
 
+    public function showLogin()
+    {
+        return Inertia::render('auth/login');
+    }
+
     public function login(Request $request)
     {
         $request->validate([
@@ -50,22 +56,27 @@ class AuthController extends Controller
 
         if ($response->successful()) {
             $data = $response->json();
-            $accessToken = $data['token'] ?? null;
 
+            // SIMPAN DULU TANPA CEK ROLE
             session([
                 'admin' => $data['user'],
-                'access_token' => $accessToken,
+                'access_token' => $data['token'] ?? null,
                 'is_logged_in' => true
             ]);
 
-            return $request->wantsJson()
-                ? response()->json($data)
-                : redirect()->intended('/admin/users');
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'message' => 'Login Berhasil',
+                    'user' => $data['user'],
+                    'token' => $data['token'] ?? null
+                ], 200);
+            }
+
+            // Langsung lempar ke dashboard, nanti ditolak di sana
+            return redirect()->intended('/dashboard');
         }
 
-        return $request->wantsJson()
-            ? response()->json(['message' => 'Login gagal.'], 401)
-            : back()->withErrors(['email' => 'Kredensial salah.']);
+        return back()->withErrors(['email' => 'Kredensial salah.']);
     }
 
     public function logout(Request $request)
@@ -78,12 +89,6 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect('/login')->with('status', 'Berhasil logout.');
-    }
-
-    public function showLogin()
-    {
-        // Pastikan kamu punya file resources/views/auth/login.blade.php
-        return view('auth.login');
     }
 
     // Tambahkan di dalam class AuthController
