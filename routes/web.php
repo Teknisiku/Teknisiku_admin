@@ -33,7 +33,7 @@ Route::middleware(['web'])->group(function () {
     });
 });
 
-Route::middleware(['web'])->group(function () {
+Route::middleware(['web', 'admin.only'])->group(function () {
 
     // Halaman Dashboard
     Route::get('/dashboard', function () {

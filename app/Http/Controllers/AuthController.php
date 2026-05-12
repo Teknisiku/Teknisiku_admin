@@ -52,48 +52,31 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
-        // 1. Tembak API Express
         $response = Http::post('http://localhost:3000/api/auth/login', $request->all());
 
         if ($response->successful()) {
             $data = $response->json();
 
-            // --- LOGIKA CERDAS DISINI ---
-
-            // A. JIKA REQUEST DARI API/SCRAMBLE
-            if ($request->wantsJson()) {
-                // Berikan akses login tanpa peduli role (karena ini API murni)
-                return response()->json([
-                    'message' => 'Login Berhasil (API Mode)',
-                    'user' => $data['user'],
-                    'token' => $data['token']
-                ], 200);
-            }
-
-            // B. JIKA REQUEST DARI BROWSER/INERTIA (Dashboard Admin)
-            // Cek Role khusus untuk akses Dashboard
-            if ($data['user']['role'] !== 'admin') {
-                return back()->withErrors([
-                    'email' => 'Akses ditolak. Halaman ini hanya untuk Administrator.'
-                ]);
-            }
-
-            // Jika dia admin, simpan session dan lanjut ke dashboard
+            // SIMPAN DULU TANPA CEK ROLE
             session([
                 'admin' => $data['user'],
-                'access_token' => $data['token'],
+                'access_token' => $data['token'] ?? null,
                 'is_logged_in' => true
             ]);
 
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'message' => 'Login Berhasil',
+                    'user' => $data['user'],
+                    'token' => $data['token'] ?? null
+                ], 200);
+            }
+
+            // Langsung lempar ke dashboard, nanti ditolak di sana
             return redirect()->intended('/dashboard');
         }
 
-        // --- RESPON JIKA GAGAL (Salah Password/Email) ---
-        if ($request->wantsJson()) {
-            return response()->json(['message' => 'Kredensial salah.'], 401);
-        }
-
-        return back()->withErrors(['email' => 'Email atau password salah.']);
+        return back()->withErrors(['email' => 'Kredensial salah.']);
     }
 
     public function logout(Request $request)

@@ -12,10 +12,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+
+        $middleware->alias([
+            'admin.only' => \App\Http\Middleware\EnsureIsAdmin::class,
+        ]);
+
         $middleware->api(append: [
             \Illuminate\Session\Middleware\StartSession::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
-
         ]);
 
         $middleware->validateCsrfTokens(except: [
