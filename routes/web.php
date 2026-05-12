@@ -32,3 +32,10 @@ Route::middleware(['web'])->group(function () {
         return Inertia::render('dashboard'); // File dashboard.jsx kamu
     });
 });
+
+Route::get('/dashboard', function () {
+    // Memanggil file dashboard.jsx di folder js/Pages
+    return Inertia::render('dashboard', [
+        'user' => session('admin'), // Mengirim data user dari session ke React
+    ]);
+})->middleware(['web']);

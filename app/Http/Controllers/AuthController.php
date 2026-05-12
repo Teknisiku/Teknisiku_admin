@@ -60,8 +60,8 @@ class AuthController extends Controller
 
             // 2. Simpan session untuk keperluan Web/Inertia
             session([
-                'admin' => $data['user'],
-                'access_token' => $data['token'] ?? null,
+                'admin' => $data['user'], // Kunci ini harus sama dengan di HandleInertiaRequests
+                'access_token' => $data['token'],
                 'is_logged_in' => true
             ]);
 

@@ -37,7 +37,8 @@ class HandleInertiaRequests extends Middleware
     {
         return array_merge(parent::share($request), [
             'auth' => [
-                'user' => session('admin'), // Mengambil data 'user' dari session login tadi
+                // Pastikan key 'admin' sesuai dengan yang kamu simpan di AuthController
+                'user' => $request->session()->get('admin'),
             ],
         ]);
     }
