@@ -33,39 +33,54 @@ Route::middleware(['web'])->group(function () {
     });
 });
 
-Route::middleware(['web', 'admin.only'])->group(function () {
+Route::middleware(['web', 'admin.only'])
+    ->prefix('admin')
+    ->group(function () {
 
-    // Halaman Dashboard
-    Route::get('/dashboard', function () {
-        return Inertia::render('dashboard', [
-            'user' => session('admin'),
-        ]);
-    })->name('dashboard');
+        // 1. Dashboard Utama
+        Route::get('/dashboard', function () {
+            return Inertia::render('dashboard', ['user' => session('admin')]);
+        })->name('dashboard');
 
-    Route::get('/daftarpengguna', function () {
-        return Inertia::render('daftarpengguna', [
-            'user' => session('admin'), // Mengirim data RikoGembel untuk Sidebar
-        ]);
-    })->name('daftarpengguna');
+        // 2. Modul Pengguna (Nested Groups)
+        Route::prefix('pengguna')->group(function () {
+            // Halaman Utama Tabs (Daftar Pengguna)
+            Route::get('/', function () {
+                return Inertia::render('daftarpengguna', ['user' => session('admin')]);
+            })->name('pengguna.index');
 
-    // Halaman Pengajuan Toko
-    Route::get('/pengajuan', function () {
-        return Inertia::render('pengajuan', [
-            'user' => session('admin'),
-        ]);
-    })->name('pengajuan');
+            // Sub-modul Admin
+            Route::prefix('admin')->group(function () {
+                Route::get('/', function () {
+                    return Inertia::render('penggunaTabsAdmin', ['user' => session('admin')]);
+                })->name('pengguna.admin.index');
+            });
 
-    // Halaman Daftar Toko (DaftarToko)
-    Route::get('/daftartoko', function () {
-        return Inertia::render('daftartoko', [
-            'user' => session('admin'),
-        ]);
-    })->name('daftartoko');
+            Route::prefix('user')->group(function () {
+                Route::get('/', function () {
+                    return Inertia::render('penggunaTabsUser', ['user' => session('admin')]);
+                })->name('pengguna.user.index');
+            });
 
-    // Halaman Pengaturan
-    Route::get('/pengaturan', function () {
-        return Inertia::render('pengaturan', [
-            'user' => session('admin'),
-        ]);
-    })->name('pengaturan');
-});
+            // Sub-modul Teknisi, Owner, dll bisa ditambah di sini
+        });
+
+        // 3. Modul Pengajuan
+        Route::prefix('pengajuan')->group(function () {
+            Route::get('/', function () {
+                return Inertia::render('pengajuan', ['user' => session('admin')]);
+            })->name('pengajuan.index');
+        });
+
+        // 4. Modul Toko
+        Route::prefix('toko')->group(function () {
+            Route::get('/', function () {
+                return Inertia::render('daftartoko', ['user' => session('admin')]);
+            })->name('toko.index');
+        });
+
+        // 5. Pengaturan
+        Route::get('/pengaturan', function () {
+            return Inertia::render('pengaturan', ['user' => session('admin')]);
+        })->name('pengaturan');
+    });
