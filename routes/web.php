@@ -42,6 +42,12 @@ Route::middleware(['web', 'admin.only'])->group(function () {
         ]);
     })->name('dashboard');
 
+    Route::get('/daftarpengguna', function () {
+        return Inertia::render('daftarpengguna', [
+            'user' => session('admin'), // Mengirim data RikoGembel untuk Sidebar
+        ]);
+    })->name('daftarpengguna');
+
     // Halaman Pengajuan Toko
     Route::get('/pengajuan', function () {
         return Inertia::render('pengajuan', [

@@ -61,6 +61,24 @@ export default function Sidebar() {
                 </Link>
 
                 <Link
+                    href="/daftarpengguna"
+                    className={`flex items-center justify-between p-4 rounded-xl transition-all duration-200 group ${isActive("/daftarpengguna") ? "bg-[#ee7711] text-white font-bold shadow-lg shadow-orange-600/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"}`}
+                >
+                    <div className="flex items-center gap-3">
+                        <Store
+                            size={20}
+                            className={
+                                isActive("/daftarpengguna")
+                                    ? "text-white"
+                                    : "text-slate-500 group-hover:text-orange-400"
+                            }
+                        />
+                        <span className="text-sm">daftar pengguna</span>
+                    </div>
+                    {isActive("/daftarpengguna") && <ChevronRight size={14} />}
+                </Link>
+
+                <Link
                     href="/pengajuan"
                     className={`flex items-center justify-between p-4 rounded-xl transition-all duration-200 group ${isActive("/pengajuan") ? "bg-[#ee7711] text-white font-bold shadow-lg shadow-orange-600/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"}`}
                 >
