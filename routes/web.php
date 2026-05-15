@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -68,4 +69,8 @@ Route::middleware(['web', 'admin.only'])->group(function () {
             'user' => session('admin'),
         ]);
     })->name('pengaturan');
+
+    // Route untuk menangani update data dari halaman pengaturan
+    Route::post('/update-profile', [UserController::class, 'updateProfile']);
+    Route::post('/change-password', [UserController::class, 'changePassword']);
 });

@@ -68,28 +68,83 @@ router.post("/profile", upload.single("gambar_profile"), async (req, res) => {
 
         const { nama } = req.body;
         const file = req.file;
+        console.log(`[${Date.now()}] UpdateProfile - User: ${user.id}, File: ${file ? 'Ada' : 'Kosong'}`);
 
-        if (!nama || !file) return res.status(400).json({ message: "Nama dan Gambar wajib diisi" });
+        if (!nama) return res.status(400).json({ message: "Nama wajib diisi" });
 
-        const fileExt = file.originalname.split(".").pop();
-        const fileName = `profile-${user.id}.${fileExt}`;
-        const filePath = `gambar/pengguna_gambar_profile/${fileName}`;
+        // 1. Definisikan updates. JANGAN masukkan gambar_profile dulu di sini.
+        const updates = { nama };
 
-        await supabaseAdmin.storage
-            .from("teknisiku_storage")
-            .upload(filePath, file.buffer, { contentType: file.mimetype, upsert: true });
+        // 2. Jika ada file, upload ke Supabase Storage
+        if (file) {
+            // === LOGIKA HAPUS FILE LAMA ===
+            const { data: oldProfile } = await supabaseAdmin
+                .from("pengguna")
+                .select("gambar_profile")
+                .eq("id_user", user.id)
+                .single();
 
-        const { data: urlData } = supabaseAdmin.storage.from("teknisiku_storage").getPublicUrl(filePath);
+            if (oldProfile?.gambar_profile) {
+                try {
+                    // Ambil path setelah nama bucket 'teknisiku_storage/'
+                    const url = oldProfile.gambar_profile;
+                    const pathParts = url.split("teknisiku_storage/");
+                    if (pathParts.length > 1) {
+                        const oldFilePath = pathParts[1];
+                        await supabaseAdmin.storage.from("teknisiku_storage").remove([oldFilePath]);
+                        console.log(`[Storage] Berhasil menghapus file lama: ${oldFilePath}`);
+                    }
+                } catch (err) {
+                    console.error("[Storage] Gagal menghapus file lama (mungkin sudah terhapus):", err.message);
+                }
+            }
 
+            const fileExt = file.originalname.split(".").pop();
+            // Gunakan nama unik atau tetap (upsert)
+            const fileName = `profile-${user.id}-${Date.now()}.${fileExt}`;
+            const filePath = `gambar/pengguna_gambar_profile/${fileName}`;
+
+            const { error: uploadError } = await supabaseAdmin.storage
+                .from("teknisiku_storage")
+                .upload(filePath, file.buffer, { contentType: file.mimetype, upsert: true });
+
+            if (uploadError) throw uploadError;
+
+            const { data: { publicUrl } } = supabaseAdmin.storage.from("teknisiku_storage").getPublicUrl(filePath);
+
+            // Tambahkan field gambar_profile ke objek updates HANYA jika upload berhasil
+            updates.gambar_profile = publicUrl;
+            console.log(`[Storage] Berhasil upload: ${publicUrl}`);
+        }
+
+        // 3. Update database. Jika file kosong, updates hanya berisi { nama },
+        // sehingga gambar_profile di DB tidak akan berubah (tetap nilai lamanya).
         const { data: updated, error: uError } = await supabaseAdmin
             .from("pengguna")
-            .update({ nama, gambar_profile: urlData.publicUrl })
+            .update(updates)
             .eq("id_user", user.id)
             .select()
             .single();
 
         if (uError) throw uError;
         res.json({ message: "Update Berhasil", data: updated });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
+router.post("/change-password", async (req, res) => {
+    try {
+        const token = req.headers.authorization?.split(" ")[1];
+        const { password } = req.body;
+
+        if (!password) return res.status(400).json({ message: "Password baru wajib diisi" });
+
+        // Update password di Supabase Auth menggunakan token user yang sedang login
+        const { error } = await supabase.auth.updateUser({ password });
+
+        if (error) throw error;
+        res.json({ message: "Password berhasil diperbarui" });
     } catch (error) {
         res.status(500).json({ message: error.message });
     }

@@ -1,95 +1,237 @@
-import React from 'react';
-import { Head, usePage } from '@inertiajs/react';
+import React, { useState } from 'react';
+import { Head, usePage, useForm } from '@inertiajs/react';
 import Sidebar from '@/Components/Sidebar';
+import {
+    User,
+    Lock,
+    Camera,
+    Mail,
+    ShieldCheck,
+    Save,
+    KeyRound,
+    AlertCircle
+} from 'lucide-react';
 
 export default function Pengaturan() {
     const { props } = usePage();
-    const user = props.user; // Mengambil data user (RikoGembel) untuk Sidebar
+    // Mengambil data user dari shared props auth atau fallback ke props.user
+    const user = props.auth?.user || props.user;
+
+    // Form untuk Profil
+    const {
+        data: profileData,
+        setData: setProfileData,
+        post: postProfile,
+        processing: profileProcessing,
+        errors: profileErrors
+    } = useForm({
+        nama: user?.nama || '',
+        gambar_profile: null,
+    });
+
+    // Form untuk Password
+    const { data: passwordData, setData: setPasswordData, post: postPassword, processing: passwordProcessing, reset: resetPassword, errors: passwordErrors } = useForm({
+        password: '',
+        password_confirmation: '',
+    });
+
+    // State untuk handle preview foto profil
+    const [preview, setPreview] = useState(user?.gambar_profile);
+
+    const handleImageChange = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            setProfileData('gambar_profile', file);
+            const imageUrl = URL.createObjectURL(file);
+            setPreview(imageUrl);
+        }
+    };
+
+    const submitProfile = (e) => {
+        e.preventDefault();
+
+        // Pastikan kita mengirim data menggunakan FormData melalui Inertia
+        postProfile('/update-profile', {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => alert('Profil berhasil diperbarui'),
+        });
+    };
+
+    const submitPassword = (e) => {
+        e.preventDefault();
+        postPassword('/change-password', {
+            onSuccess: () => {
+                alert('Password berhasil diperbarui');
+                resetPassword();
+            },
+        });
+    };
 
     return (
         <div className="flex min-h-screen bg-[#020b17]">
             <Head title="Pengaturan Sistem" />
 
-            {/* Sidebar tetap muncul di kiri */}
+            {/* Sidebar Kiri */}
             <Sidebar />
 
-            {/* Konten Utama di Kanan */}
+            {/* Konten Utama */}
             <main className="flex-1">
-                <div className="p-8">
-                    <div className="mb-8">
-                        <h1 className="text-2xl font-bold text-white mb-2">
+                <div className="p-8 max-w-6xl mx-auto">
+                    {/* Header */}
+                    <div className="mb-10">
+                        <h1 className="text-2xl font-bold text-white mb-2 flex items-center gap-3">
+                            <div className="w-2 h-8 bg-[#ee7711] rounded-full"></div>
                             Pengaturan Sistem
                         </h1>
-                        <p className="text-slate-400 text-sm">
-                            Kelola konfigurasi platform, akun administrator, dan parameter aplikasi TeknisiKu.
+                        <p className="text-slate-400 text-sm ml-5">
+                            Kelola informasi profil administrator dan konfigurasi keamanan akun TeknisiKu.
                         </p>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                        {/* Card Profil Admin */}
-                        <div className="bg-[#031225] border border-slate-800 rounded-2xl p-6 shadow-xl">
-                            <h3 className="text-white font-bold mb-6 flex items-center gap-2">
-                                <span className="w-1 h-4 bg-[#ee7711] rounded-full"></span>
-                                Profil Administrator
-                            </h3>
 
-                            <div className="space-y-4">
+                        {/* SEKSI 1: INFORMASI PROFIL */}
+                        <section className="bg-[#031225] border border-slate-800 rounded-3xl p-8 shadow-2xl">
+                            <div className="flex items-center justify-between mb-8">
+                                <h3 className="text-white font-bold flex items-center gap-2">
+                                    <User className="text-[#ee7711]" size={20} />
+                                    Profil Administrator
+                                </h3>
+                                <span className="text-[10px] bg-emerald-500/10 text-emerald-500 px-3 py-1 rounded-full font-bold uppercase tracking-widest border border-emerald-500/20">
+                                    Active
+                                </span>
+                            </div>
+
+                            <div className="space-y-6">
+                                {/* Upload Avatar */}
+                                <div className="flex flex-col items-center mb-8">
+                                    <div className="relative group">
+                                        <div className="w-28 h-28 rounded-3xl overflow-hidden border-2 border-slate-800 bg-[#020b17] flex items-center justify-center shadow-inner">
+                                            {preview ? (
+                                                <img src={preview} alt="Profile" className="w-full h-full object-cover transition-transform group-hover:scale-110 duration-500" />
+                                            ) : (
+                                                <User className="text-slate-700" size={48} />
+                                            )}
+                                        </div>
+                                        <label className="absolute -bottom-2 -right-2 bg-[#ee7711] p-2.5 rounded-xl cursor-pointer shadow-xl hover:bg-orange-600 transition-all hover:scale-110 active:scale-95">
+                                            <Camera size={18} className="text-white" />
+                                            <input type="file" className="hidden" onChange={handleImageChange} accept="image/*" />
+                                        </label>
+                                    </div>
+                                    <p className="text-[10px] text-slate-500 font-bold uppercase mt-4 tracking-widest">
+                                        Ubah Foto Profil
+                                    </p>
+                                </div>
+
+                                {/* Nama Input */}
                                 <div>
                                     <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2">Nama Lengkap</label>
                                     <input
                                         type="text"
-                                        defaultValue={user?.nama || 'RikoGembel'}
-                                        className="w-full bg-[#020b17] border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#ee7711] transition-colors"
+                                        placeholder="Contoh: Riko Gembel"
+                                        value={profileData.nama}
+                                        onChange={e => setProfileData('nama', e.target.value)}
+                                        className="w-full bg-[#020b17] border border-slate-800 rounded-xl px-4 py-3.5 text-sm text-white focus:outline-none focus:border-[#ee7711] focus:ring-1 focus:ring-[#ee7711]/20 transition-all"
                                     />
+                                    {profileErrors.nama && <p className="text-red-500 text-[10px] mt-1">{profileErrors.nama}</p>}
                                 </div>
+
+                                {/* Email Input (READ ONLY) */}
                                 <div>
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2">Alamat Email</label>
-                                    <input
-                                        type="email"
-                                        defaultValue={user?.email || 'admin@teknisiku.id'}
-                                        className="w-full bg-[#020b17] border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#ee7711] transition-colors"
-                                    />
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2 flex items-center gap-2">
+                                        Email Address <ShieldCheck size={12} className="text-emerald-500" />
+                                    </label>
+                                    <div className="relative">
+                                        <input
+                                            type="email"
+                                            value={user?.email || 'admin@teknisiku.id'}
+                                            readOnly
+                                            className="w-full bg-[#020b17]/60 border border-slate-800/50 rounded-xl px-4 py-3.5 text-sm text-slate-500 cursor-not-allowed outline-none italic"
+                                        />
+                                        <Mail className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-700" size={16} />
+                                    </div>
+                                    <div className="flex items-center gap-1.5 mt-2">
+                                        <AlertCircle size={10} className="text-slate-600" />
+                                        <p className="text-[9px] text-slate-600 font-medium">Email utama tidak dapat diubah untuk keamanan audit.</p>
+                                    </div>
                                 </div>
-                                <button className="bg-[#ee7711] text-white px-6 py-3 rounded-xl text-sm font-bold shadow-lg shadow-orange-600/20 hover:bg-orange-600 transition-all mt-2">
-                                    Simpan Perubahan
+
+                                <button
+                                    onClick={submitProfile}
+                                    disabled={profileProcessing}
+                                    className="w-full bg-[#ee7711] text-white px-6 py-4 rounded-xl text-sm font-bold shadow-lg shadow-orange-600/20 hover:bg-orange-600 transition-all flex items-center justify-center gap-2 mt-4 disabled:opacity-50"
+                                >
+                                    <Save size={18} />
+                                    {profileProcessing ? 'Menyimpan...' : 'Simpan Perubahan'}
                                 </button>
                             </div>
-                        </div>
+                        </section>
 
-                        {/* Card Keamanan & Sistem */}
-                        <div className="bg-[#031225] border border-slate-800 rounded-2xl p-6 shadow-xl">
-                            <h3 className="text-white font-bold mb-6 flex items-center gap-2">
-                                <span className="w-1 h-4 bg-[#ee7711] rounded-full"></span>
-                                Keamanan & Sistem
+                        {/* SEKSI 2: KEAMANAN (GANTI PASSWORD) */}
+                        <section className="bg-[#031225] border border-slate-800 rounded-3xl p-8 shadow-2xl">
+                            <h3 className="text-white font-bold mb-8 flex items-center gap-2">
+                                <Lock className="text-[#ee7711]" size={20} />
+                                Keamanan Akun
                             </h3>
 
                             <div className="space-y-6">
-                                <div className="flex items-center justify-between p-4 bg-[#020b17] border border-slate-800 rounded-xl">
-                                    <div>
-                                        <p className="text-sm font-bold text-white">Mode Pemeliharaan</p>
-                                        <p className="text-[10px] text-slate-500 uppercase font-bold tracking-tighter">Maintenance Mode</p>
-                                    </div>
-                                    <div className="w-12 h-6 bg-slate-800 rounded-full relative p-1 cursor-pointer">
-                                        <div className="w-4 h-4 bg-slate-600 rounded-full"></div>
-                                    </div>
+                                {/* Password Lama */}
+                                <div>
+                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2">Password Saat Ini</label>
+                                    <input
+                                        type="password"
+                                        placeholder="••••••••"
+                                        className="w-full bg-[#020b17] border border-slate-800 rounded-xl px-4 py-3.5 text-sm text-white focus:outline-none focus:border-[#ee7711] focus:ring-1 focus:ring-[#ee7711]/20 transition-all"
+                                    />
                                 </div>
 
-                                <div className="flex items-center justify-between p-4 bg-[#020b17] border border-slate-800 rounded-xl">
-                                    <div>
-                                        <p className="text-sm font-bold text-white">Log Aktivitas</p>
-                                        <p className="text-[10px] text-slate-500 uppercase font-bold tracking-tighter">System Audit Logs</p>
-                                    </div>
-                                    <button className="text-[#ee7711] text-[10px] font-black uppercase hover:underline">
-                                        Lihat Log
-                                    </button>
+                                <div className="h-px bg-slate-800/50 my-2"></div>
+
+                                {/* Password Baru */}
+                                <div>
+                                    <label className="text-[10px] font-black text-[#ee7711] uppercase tracking-widest block mb-2">Password Baru</label>
+                                    <input
+                                        type="password"
+                                        placeholder="Masukkan password baru"
+                                        value={passwordData.password}
+                                        onChange={e => setPasswordData('password', e.target.value)}
+                                        className="w-full bg-[#020b17] border border-slate-800 rounded-xl px-4 py-3.5 text-sm text-white focus:outline-none focus:border-[#ee7711] focus:ring-1 focus:ring-[#ee7711]/20 transition-all"
+                                    />
+                                    {passwordErrors.password && <p className="text-red-500 text-[10px] mt-1">{passwordErrors.password}</p>}
                                 </div>
 
-                                <div className="pt-4 border-t border-slate-800">
-                                    <p className="text-[10px] text-slate-500 font-bold uppercase mb-2">Versi Aplikasi</p>
-                                    <p className="text-white font-mono text-xs">TeknisiKu v1.0.4-build.2026</p>
+                                {/* Konfirmasi */}
+                                <div>
+                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2">Konfirmasi Password Baru</label>
+                                    <input
+                                        type="password"
+                                        placeholder="Ulangi password baru"
+                                        value={passwordData.password_confirmation}
+                                        onChange={e => setPasswordData('password_confirmation', e.target.value)}
+                                        className="w-full bg-[#020b17] border border-slate-800 rounded-xl px-4 py-3.5 text-sm text-white focus:outline-none focus:border-[#ee7711] focus:ring-1 focus:ring-[#ee7711]/20 transition-all"
+                                    />
                                 </div>
+
+                                {/* Info Box */}
+                                <div className="p-4 bg-orange-500/5 border border-orange-500/10 rounded-2xl flex gap-3">
+                                    <AlertCircle className="text-orange-500 shrink-0" size={16} />
+                                    <p className="text-[10px] text-orange-400/80 leading-relaxed font-medium">
+                                        Mengganti password akan mengakhiri semua sesi aktif lainnya. Pastikan password baru Anda sulit ditebak namun mudah diingat.
+                                    </p>
+                                </div>
+
+                                <button
+                                    onClick={submitPassword}
+                                    disabled={passwordProcessing}
+                                    className="w-full bg-transparent border border-slate-700 text-white hover:bg-slate-800 px-6 py-4 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                                >
+                                    <KeyRound size={18} />
+                                    {passwordProcessing ? 'Memproses...' : 'Perbarui Kata Sandi'}
+                                </button>
                             </div>
-                        </div>
+                        </section>
+
                     </div>
                 </div>
             </main>
