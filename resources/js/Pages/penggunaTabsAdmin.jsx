@@ -13,33 +13,34 @@ export default function DaftarPengguna({
     usersFromBackend,
 }) {
     const { props } = usePage();
+    const { url } = usePage();
     // const user = props.user;
     const user = auth?.user;
 
     const navigationTabs = [
         {
             label: "Admin",
-            count: Admin ?? 0, // Menggunakan ?? 0 agar tidak error jika data kosong
-            href: "/admin/pengguna/admin", // Isi dengan route aslimu nanti
-            isActive: true, // Contoh saja
+            count: Admin ?? 0,
+            href: "/admin/pengguna/admin",
+            isActive: url === "/admin/pengguna/admin",
         },
         {
             label: "Pengguna",
             count: Pengguna ?? 0,
             href: "/admin/pengguna/user",
-            isActive: false,
+            isActive: url === "/admin/pengguna/user",
         },
         {
             label: "Teknisi",
             count: Teknisi ?? 0,
             href: "/admin/pengguna/teknisi",
-            isActive: false,
+            isActive: url === "/admin/pengguna/teknisi",
         },
         {
             label: "Owner",
             count: Owner ?? 0,
             href: "/admin/pengguna/owner",
-            isActive: false,
+            isActive: url === "/admin/pengguna/owner",
         },
     ];
 

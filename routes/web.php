@@ -11,68 +11,57 @@ Route::get('/', function () {
     return view('welcome');
 });
 
-
-// Route::get('/dashboard', function () {
-//     return view('dashboard');
-// })->middleware(['auth', 'verified'])->name('dashboard');
-
-Route::get('/admin/users', [AuthController::class, 'index'])->name('admin.users');
-
-// Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-// Route::post('/login', [AuthController::class, 'login']);
-// Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
-
-
+// --- Route Autentikasi ---
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-// Dashboard hanya bisa dibuka jika session 'is_logged_in' ada
-Route::middleware(['web'])->group(function () {
-    Route::get('/dashboard', function () {
-        if (!session('is_logged_in')) return redirect('/login');
-        return Inertia::render('dashboard'); // File dashboard.jsx kamu
-    });
-});
-
-Route::middleware(['web', 'admin.only'])
+// --- Route Admin ---
+// Digabungkan dalam satu group dengan prefix 'admin' agar rapi dan sesuai dengan Sidebar.jsx
+Route::middleware(['admin.only'])
     ->prefix('admin')
+    ->name('admin.')
     ->group(function () {
 
-    // Halaman Dashboard
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        // Dashboard Admin
+        Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    Route::get('/daftarpengguna', function () {
-        return Inertia::render('daftarpengguna', [
-            'user' => session('admin'), // Mengirim data RikoGembel untuk Sidebar
-        ]);
-    })->name('daftarpengguna');
+        // Daftar Pengguna
+        Route::get('/pengguna/admin', function () {
+            return Inertia::render('penggunaTabsAdmin', [
+                'user' => session('admin'),
+            ]);
+        })->name('/pengguna/admin');
 
-    // Halaman Pengajuan Toko
-    Route::get('/pengajuan', function () {
-        return Inertia::render('pengajuan', [
-            'user' => session('admin'),
-        ]);
-    })->name('pengajuan');
+        Route::get('/pengguna/user', function () {
+            return Inertia::render('penggunaTabsUser', [
+                'user' => session('admin'),
+            ]);
+        })->name('/pengguna/user');
 
-    // Halaman Daftar Toko (DaftarToko)
-    Route::get('/daftartoko', function () {
-        return Inertia::render('daftartoko', [
-            'user' => session('admin'),
-        ]);
-    })->name('daftartoko');
+        // Halaman Pengajuan Toko
+        Route::get('/pengajuan', function () {
+            return Inertia::render('pengajuan', [
+                'user' => session('admin'),
+            ]);
+        })->name('pengajuan');
 
-    // Halaman Pengaturan
-    Route::get('/pengaturan', function () {
-        return Inertia::render('pengaturan', [
-            'user' => session('admin'),
-        ]);
-    })->name('pengaturan');
+        // Halaman Daftar Toko (DaftarToko)
+        Route::get('/daftartoko', function () {
+            return Inertia::render('daftartoko', [
+                'user' => session('admin'),
+            ]);
+        })->name('daftartoko');
 
-    // Route untuk menangani update data dari halaman pengaturan
-    Route::post('/update-profile', [UserController::class, 'updateProfile']);
-    Route::post('/delete-profile-picture', [UserController::class, 'deleteProfilePicture']);
-    Route::post('/change-password', [UserController::class, 'changePassword']);
-});
+        // Halaman Pengaturan
+        Route::get('/pengaturan', function () {
+            return Inertia::render('pengaturan', [
+                'user' => session('admin'),
+            ]);
+        })->name('pengaturan');
 
-Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        // Route untuk menangani update data dari halaman pengaturan
+        Route::post('/update-profile', [UserController::class, 'updateProfile']);
+        Route::post('/delete-profile-picture', [UserController::class, 'deleteProfilePicture']);
+        Route::post('/change-password', [UserController::class, 'changePassword']);
+    });
