@@ -109,6 +109,31 @@ class UserController extends Controller
     }
 
     /**
+     * Delete Profile Picture
+     */
+    public function deleteProfilePicture(Request $request)
+    {
+        $token = session('access_token');
+        if (!$token) return back()->withErrors(['message' => 'Unauthorized']);
+
+        $response = Http::withToken($token)->delete($this->gatewayUrl);
+
+        if ($response->successful()) {
+            $result = $response->json();
+            if (isset($result['data'])) {
+                // Update session agar UI langsung berubah
+                session(['admin' => $result['data']]);
+                session(['user' => $result['data']]);
+            }
+            return back()->with('success', 'Foto profil berhasil dihapus');
+        }
+
+        return back()->withErrors([
+            'message' => $response->json()['message'] ?? 'Gagal menghapus foto profil.'
+        ]);
+    }
+
+    /**
      * Change Password
      */
     public function changePassword(Request $request)

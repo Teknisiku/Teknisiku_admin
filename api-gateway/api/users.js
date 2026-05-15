@@ -133,6 +133,51 @@ router.post("/profile", upload.single("gambar_profile"), async (req, res) => {
     }
 });
 
+router.delete("/profile", async (req, res) => {
+    try {
+        const token = req.headers.authorization?.split(" ")[1];
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+
+        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+
+        // 1. Ambil info profil untuk mencari path file lama
+        const { data: profile } = await supabaseAdmin
+            .from("pengguna")
+            .select("gambar_profile")
+            .eq("id_user", user.id)
+            .single();
+
+        if (profile?.gambar_profile) {
+            try {
+                const url = profile.gambar_profile;
+                const pathParts = url.split("teknisiku_storage/");
+                if (pathParts.length > 1) {
+                    const filePath = pathParts[1];
+                    await supabaseAdmin.storage.from("teknisiku_storage").remove([filePath]);
+                    console.log(`[Storage] Berhasil menghapus foto profil: ${filePath}`);
+                }
+            } catch (err) {
+                console.error("[Storage] Gagal menghapus file:", err.message);
+            }
+        }
+
+        // 2. Update database set gambar_profile ke NULL
+        const { data: updated, error: uError } = await supabaseAdmin
+            .from("pengguna")
+            .update({ gambar_profile: null })
+            .eq("id_user", user.id)
+            .select()
+            .single();
+
+        if (uError) throw uError;
+
+        res.json({ message: "Foto profil berhasil dihapus", data: updated });
+    } catch (error) {
+        console.error("DeleteProfileError:", error.message);
+        res.status(500).json({ message: error.message });
+    }
+});
+
 router.post("/change-password", async (req, res) => {
     try {
         const token = req.headers.authorization?.split(" ")[1];

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Head, usePage, useForm } from '@inertiajs/react';
+import React, { useState, useEffect } from 'react';
+import { Head, usePage, useForm, router } from '@inertiajs/react';
 import Sidebar from '@/Components/Sidebar';
 import {
     User,
@@ -9,7 +9,8 @@ import {
     ShieldCheck,
     Save,
     KeyRound,
-    AlertCircle
+    AlertCircle,
+    Trash2
 } from 'lucide-react';
 
 export default function Pengaturan() {
@@ -38,6 +39,17 @@ export default function Pengaturan() {
     // State untuk handle preview foto profil
     const [preview, setPreview] = useState(user?.gambar_profile);
 
+    // Sinkronkan state form dan preview saat data user di props berubah (setelah simpan berhasil)
+    useEffect(() => {
+        if (user) {
+            setPreview(user.gambar_profile);
+            setProfileData(prevData => ({
+                ...prevData,
+                nama: user.nama || ''
+            }));
+        }
+    }, [user]);
+
     const handleImageChange = (e) => {
         const file = e.target.files[0];
         if (file) {
@@ -54,16 +66,24 @@ export default function Pengaturan() {
         postProfile('/update-profile', {
             forceFormData: true,
             preserveScroll: true,
-            onSuccess: () => alert('Profil berhasil diperbarui'),
+            onSuccess: () => setTimeout(() => alert('Profil berhasil diperbarui'), 100),
         });
+    };
+
+    const handleDeletePhoto = () => {
+        if (confirm('Apakah Anda yakin ingin menghapus foto profil?')) {
+            router.post('/delete-profile-picture', {}, {
+                onSuccess: () => setTimeout(() => alert('Foto profil dihapus'), 100),
+            });
+        }
     };
 
     const submitPassword = (e) => {
         e.preventDefault();
         postPassword('/change-password', {
             onSuccess: () => {
-                alert('Password berhasil diperbarui');
                 resetPassword();
+                setTimeout(() => alert('Password berhasil diperbarui'), 100);
             },
         });
     };
@@ -118,6 +138,14 @@ export default function Pengaturan() {
                                             <Camera size={18} className="text-white" />
                                             <input type="file" className="hidden" onChange={handleImageChange} accept="image/*" />
                                         </label>
+
+                                        {user?.gambar_profile && (
+                                            <button
+                                                onClick={handleDeletePhoto}
+                                                className="absolute -bottom-2 -left-2 bg-red-500 p-2.5 rounded-xl shadow-xl hover:bg-red-600 transition-all hover:scale-110 active:scale-95 text-white">
+                                                <Trash2 size={18} />
+                                            </button>
+                                        )}
                                     </div>
                                     <p className="text-[10px] text-slate-500 font-bold uppercase mt-4 tracking-widest">
                                         Ubah Foto Profil

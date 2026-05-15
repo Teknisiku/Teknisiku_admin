@@ -72,5 +72,6 @@ Route::middleware(['web', 'admin.only'])->group(function () {
 
     // Route untuk menangani update data dari halaman pengaturan
     Route::post('/update-profile', [UserController::class, 'updateProfile']);
+    Route::post('/delete-profile-picture', [UserController::class, 'deleteProfilePicture']);
     Route::post('/change-password', [UserController::class, 'changePassword']);
 });
