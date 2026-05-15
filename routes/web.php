@@ -8,7 +8,7 @@ use Inertia\Inertia;
 use App\Http\Controllers\DashboardController;
 
 Route::get('/', function () {
-    return view('welcome');
+    return Inertia::render('Welcome');
 });
 
 // --- Route Autentikasi ---
