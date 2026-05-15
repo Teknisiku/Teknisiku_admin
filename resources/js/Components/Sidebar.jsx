@@ -1,8 +1,8 @@
-import React from "react";
-import { Link, usePage } from "@inertiajs/react";
+import React, { useState } from "react"; // Menambahkan useState
+import { Link, usePage, router } from "@inertiajs/react"; // Menambahkan router untuk logout manual
 import {
     LayoutDashboard,
-    Users, // Ganti Store ke Users untuk Daftar Pengguna agar lebih ikonik
+    Users,
     ClipboardList,
     Store,
     Settings,
@@ -10,12 +10,17 @@ import {
     UserCircle,
     ChevronRight,
 } from "lucide-react";
+import Modal from "@/Components/Modal";
 
 export default function Sidebar() {
+    const [showLogoutModal, setShowLogoutModal] = useState(false); // State untuk modal
     const { props, url } = usePage();
     const userData = props.user;
 
-    // Logika isActive diperbarui untuk mendeteksi prefix /admin
+    const handleLogout = () => {
+        router.post("/logout"); // Eksekusi logout
+    };
+
     const isActive = (path) => url === path || url.startsWith(`${path}/`);
 
     return (
@@ -49,7 +54,11 @@ export default function Sidebar() {
                     <div className="flex items-center gap-3">
                         <LayoutDashboard
                             size={20}
-                            className={isActive("/admin/dashboard") ? "text-white" : "text-slate-500 group-hover:text-orange-400"}
+                            className={
+                                isActive("/admin/dashboard")
+                                    ? "text-white"
+                                    : "text-slate-500 group-hover:text-orange-400"
+                            }
                         />
                         <span className="text-sm">Dashboard</span>
                     </div>
@@ -64,7 +73,11 @@ export default function Sidebar() {
                     <div className="flex items-center gap-3">
                         <Users
                             size={20}
-                            className={isActive("/admin/pengguna") ? "text-white" : "text-slate-500 group-hover:text-orange-400"}
+                            className={
+                                isActive("/admin/pengguna")
+                                    ? "text-white"
+                                    : "text-slate-500 group-hover:text-orange-400"
+                            }
                         />
                         <span className="text-sm">Daftar Pengguna</span>
                     </div>
@@ -79,7 +92,11 @@ export default function Sidebar() {
                     <div className="flex items-center gap-3">
                         <ClipboardList
                             size={20}
-                            className={isActive("/admin/pengajuan") ? "text-white" : "text-slate-500 group-hover:text-orange-400"}
+                            className={
+                                isActive("/admin/pengajuan")
+                                    ? "text-white"
+                                    : "text-slate-500 group-hover:text-orange-400"
+                            }
                         />
                         <span className="text-sm">Pengajuan Toko</span>
                     </div>
@@ -94,11 +111,17 @@ export default function Sidebar() {
                     <div className="flex items-center gap-3">
                         <Store
                             size={20}
-                            className={isActive("/admin/daftartoko") ? "text-white" : "text-slate-500 group-hover:text-orange-400"}
+                            className={
+                                isActive("/admin/daftartoko")
+                                    ? "text-white"
+                                    : "text-slate-500 group-hover:text-orange-400"
+                            }
                         />
                         <span className="text-sm">Daftar Toko</span>
                     </div>
-                    {isActive("/admin/daftartoko") && <ChevronRight size={14} />}
+                    {isActive("/admin/daftartoko") && (
+                        <ChevronRight size={14} />
+                    )}
                 </Link>
 
                 <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-8 mb-4 px-4 text-opacity-60">
@@ -113,11 +136,17 @@ export default function Sidebar() {
                     <div className="flex items-center gap-3">
                         <Settings
                             size={20}
-                            className={isActive("/admin/pengaturan") ? "text-white" : "text-slate-500 group-hover:text-orange-400"}
+                            className={
+                                isActive("/admin/pengaturan")
+                                    ? "text-white"
+                                    : "text-slate-500 group-hover:text-orange-400"
+                            }
                         />
                         <span className="text-sm">Pengaturan</span>
                     </div>
-                    {isActive("/admin/pengaturan") && <ChevronRight size={14} />}
+                    {isActive("/admin/pengaturan") && (
+                        <ChevronRight size={14} />
+                    )}
                 </Link>
             </nav>
 
@@ -145,10 +174,10 @@ export default function Sidebar() {
                     </div>
                 </div>
 
-                <Link
-                    method="post"
-                    href="/logout"
-                    as="button"
+                {/* Tombol Logout memicu Modal */}
+                <button
+                    type="button"
+                    onClick={() => setShowLogoutModal(true)}
                     className="w-full flex items-center gap-3 p-4 text-red-400 hover:bg-red-500/10 rounded-xl transition-all duration-200 text-sm font-bold border border-transparent hover:border-red-500/20 group"
                 >
                     <LogOut
@@ -156,8 +185,36 @@ export default function Sidebar() {
                         className="group-hover:-translate-x-1 transition-transform"
                     />
                     Logout Sistem
-                </Link>
+                </button>
             </div>
+
+            {/* Modal Logout */}
+            <Modal
+                isOpen={showLogoutModal}
+                onClose={() => setShowLogoutModal(false)}
+                title="Konfirmasi Logout"
+                footer={
+                    <div className="flex gap-3">
+                        <button
+                            onClick={() => setShowLogoutModal(false)}
+                            className="px-4 py-2 text-sm text-slate-400 hover:text-white transition-colors"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            onClick={handleLogout}
+                            className="px-4 py-2 text-sm font-bold text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
+                        >
+                            Logout
+                        </button>
+                    </div>
+                }
+            >
+                <p className="text-sm text-slate-300">
+                    Apakah Anda yakin ingin keluar dari sistem{" "}
+                    <strong>TeknisiKu</strong>? Sesi Anda akan diakhiri.
+                </p>
+            </Modal>
         </aside>
     );
 }
