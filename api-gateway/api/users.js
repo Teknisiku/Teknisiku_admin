@@ -47,7 +47,9 @@ router.get("/profile", async (req, res) => {
 
         if (dbError) throw dbError;
 
-        console.log(`[${requestId}] Success: Profile for ${user.email} fetched!`);
+        console.log(
+            `[${requestId}] Success: Profile for ${user.email} fetched!`,
+        );
         return res.json(profile);
     } catch (error) {
         console.error(`[${requestId}] ERROR:`, error.message);
@@ -62,13 +64,19 @@ router.post("/profile", upload.single("gambar_profile"), async (req, res) => {
         // harusnya req.user sudah terisi (tergantung isi middleware kamu)
         // Tapi kita ambil manual lagi dari header biar aman:
         const token = req.headers.authorization?.split(" ")[1];
-        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        const {
+            data: { user },
+            error: authError,
+        } = await supabase.auth.getUser(token);
 
-        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+        if (authError || !user)
+            return res.status(401).json({ message: "Token Invalid" });
 
         const { nama } = req.body;
         const file = req.file;
-        console.log(`[${Date.now()}] UpdateProfile - User: ${user.id}, File: ${file ? 'Ada' : 'Kosong'}`);
+        console.log(
+            `[${Date.now()}] UpdateProfile - User: ${user.id}, File: ${file ? "Ada" : "Kosong"}`,
+        );
 
         if (!nama) return res.status(400).json({ message: "Nama wajib diisi" });
 
@@ -91,11 +99,18 @@ router.post("/profile", upload.single("gambar_profile"), async (req, res) => {
                     const pathParts = url.split("teknisiku_storage/");
                     if (pathParts.length > 1) {
                         const oldFilePath = pathParts[1];
-                        await supabaseAdmin.storage.from("teknisiku_storage").remove([oldFilePath]);
-                        console.log(`[Storage] Berhasil menghapus file lama: ${oldFilePath}`);
+                        await supabaseAdmin.storage
+                            .from("teknisiku_storage")
+                            .remove([oldFilePath]);
+                        console.log(
+                            `[Storage] Berhasil menghapus file lama: ${oldFilePath}`,
+                        );
                     }
                 } catch (err) {
-                    console.error("[Storage] Gagal menghapus file lama (mungkin sudah terhapus):", err.message);
+                    console.error(
+                        "[Storage] Gagal menghapus file lama (mungkin sudah terhapus):",
+                        err.message,
+                    );
                 }
             }
 
@@ -106,11 +121,18 @@ router.post("/profile", upload.single("gambar_profile"), async (req, res) => {
 
             const { error: uploadError } = await supabaseAdmin.storage
                 .from("teknisiku_storage")
-                .upload(filePath, file.buffer, { contentType: file.mimetype, upsert: true });
+                .upload(filePath, file.buffer, {
+                    contentType: file.mimetype,
+                    upsert: true,
+                });
 
             if (uploadError) throw uploadError;
 
-            const { data: { publicUrl } } = supabaseAdmin.storage.from("teknisiku_storage").getPublicUrl(filePath);
+            const {
+                data: { publicUrl },
+            } = supabaseAdmin.storage
+                .from("teknisiku_storage")
+                .getPublicUrl(filePath);
 
             // Tambahkan field gambar_profile ke objek updates HANYA jika upload berhasil
             updates.gambar_profile = publicUrl;
@@ -136,9 +158,13 @@ router.post("/profile", upload.single("gambar_profile"), async (req, res) => {
 router.delete("/profile", async (req, res) => {
     try {
         const token = req.headers.authorization?.split(" ")[1];
-        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        const {
+            data: { user },
+            error: authError,
+        } = await supabase.auth.getUser(token);
 
-        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+        if (authError || !user)
+            return res.status(401).json({ message: "Token Invalid" });
 
         // 1. Ambil info profil untuk mencari path file lama
         const { data: profile } = await supabaseAdmin
@@ -153,8 +179,12 @@ router.delete("/profile", async (req, res) => {
                 const pathParts = url.split("teknisiku_storage/");
                 if (pathParts.length > 1) {
                     const filePath = pathParts[1];
-                    await supabaseAdmin.storage.from("teknisiku_storage").remove([filePath]);
-                    console.log(`[Storage] Berhasil menghapus foto profil: ${filePath}`);
+                    await supabaseAdmin.storage
+                        .from("teknisiku_storage")
+                        .remove([filePath]);
+                    console.log(
+                        `[Storage] Berhasil menghapus foto profil: ${filePath}`,
+                    );
                 }
             } catch (err) {
                 console.error("[Storage] Gagal menghapus file:", err.message);
@@ -183,7 +213,10 @@ router.post("/change-password", async (req, res) => {
         const token = req.headers.authorization?.split(" ")[1];
         const { password } = req.body;
 
-        if (!password) return res.status(400).json({ message: "Password baru wajib diisi" });
+        if (!password)
+            return res
+                .status(400)
+                .json({ message: "Password baru wajib diisi" });
 
         // Update password di Supabase Auth menggunakan token user yang sedang login
         const { error } = await supabase.auth.updateUser({ password });
@@ -191,6 +224,39 @@ router.post("/change-password", async (req, res) => {
         if (error) throw error;
         res.json({ message: "Password berhasil diperbarui" });
     } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
+router.get("/all", async (req, res) => {
+    const requestId = Date.now();
+    console.log(`\n[${requestId}] === GET ALL USERS FOR DASHBOARD ===`);
+
+    try {
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        // Cek token valid
+        const {
+            data: { user },
+            error: authError,
+        } = await supabase.auth.getUser(token);
+        if (authError || !user)
+            return res.status(401).json({ message: "Token Invalid" });
+
+        // TARIK SEMUA DATA TANPA FILTER .eq()
+        const { data: allUsers, error: dbError } = await supabaseAdmin
+            .from("pengguna")
+            .select("*"); // Tidak pakai .eq("id_user", user.id) supaya semua narik
+
+        if (dbError) throw dbError;
+
+        console.log(
+            `[${requestId}] Success: ${allUsers.length} users fetched!`,
+        );
+        return res.json(allUsers);
+    } catch (error) {
+        console.error(`[${requestId}] ERROR:`, error.message);
         res.status(500).json({ message: error.message });
     }
 });
