@@ -4,6 +4,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\AuthController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+use App\Http\Controllers\DashboardController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -36,11 +37,7 @@ Route::middleware(['web'])->group(function () {
 Route::middleware(['web', 'admin.only'])->group(function () {
 
     // Halaman Dashboard
-    Route::get('/dashboard', function () {
-        return Inertia::render('dashboard', [
-            'user' => session('admin'),
-        ]);
-    })->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::get('/daftarpengguna', function () {
         return Inertia::render('daftarpengguna', [
@@ -69,3 +66,5 @@ Route::middleware(['web', 'admin.only'])->group(function () {
         ]);
     })->name('pengaturan');
 });
+
+Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
