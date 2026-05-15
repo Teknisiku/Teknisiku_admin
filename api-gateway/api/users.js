@@ -38,17 +38,17 @@ router.get("/profile", async (req, res) => {
         if (authError || !user)
             return res.status(401).json({ message: "Token Invalid" });
 
-        // 2. Tarik SEMUA data pake supabaseAdmin (Ini yang bikin 0 jadi muncul)
-        const { data: semuaData, error: dbError } = await supabaseAdmin
+        // 2. Tarik data profil milik user ini saja
+        const { data: profile, error: dbError } = await supabaseAdmin
             .from("pengguna")
-            .select("*");
+            .select("*")
+            .eq("id_user", user.id)
+            .single();
 
         if (dbError) throw dbError;
 
-        console.log(
-            `[${requestId}] Success: ${semuaData.length} users fetched!`,
-        );
-        return res.json(semuaData);
+        console.log(`[${requestId}] Success: Profile for ${user.email} fetched!`);
+        return res.json(profile);
     } catch (error) {
         console.error(`[${requestId}] ERROR:`, error.message);
         res.status(500).json({ message: error.message });

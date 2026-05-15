@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link, usePage } from "@inertiajs/react";
 import {
     LayoutDashboard,
@@ -8,19 +8,33 @@ import {
     LogOut,
     UserCircle,
     ChevronRight,
+    Menu,
+    X,
 } from "lucide-react";
 
 export default function Sidebar() {
-    // Mengambil data props langsung sesuai yang muncul di inspect page source kamu
     const { props, url } = usePage();
-
-    // Sesuaikan pengambilan data: data kamu ada di props.user (bukan props.auth.user)
     const userData = props.user;
+    const [isOpen, setIsOpen] = useState(false);
 
     const isActive = (path) => url.startsWith(path);
 
     return (
-        <aside className="w-64 bg-[#031225] border-r border-slate-800 flex flex-col h-screen sticky top-0 font-sans shadow-2xl">
+        <>
+            {/* Mobile Toggle */}
+            <button
+                onClick={() => setIsOpen(!isOpen)}
+                className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-[#ee7711] rounded-lg text-white shadow-lg"
+            >
+                {isOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+
+            <aside className={`
+                fixed lg:sticky top-0 left-0 z-40
+                w-64 bg-[#031225] border-r border-slate-800 flex flex-col h-screen
+                font-sans shadow-2xl transition-transform duration-300
+                ${isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
+            `}>
             {/* Logo Section */}
             <div className="p-8 mb-4 flex items-center gap-3">
                 <div className="w-10 h-10 bg-[#ee7711] rounded-xl flex items-center justify-center font-black text-white text-xl shadow-lg shadow-orange-600/20">
@@ -140,7 +154,8 @@ export default function Sidebar() {
                     <div className="w-10 h-10 overflow-hidden rounded-xl border border-[#ee7711]/30 flex items-center justify-center bg-[#ee7711]/10 text-[#ee7711]">
                         {userData?.gambar_profile ? (
                             <img
-                                src={userData.gambar_profile}
+                                // Tambahkan timestamp agar browser tidak mengambil gambar lama dari cache
+                                src={`${userData.gambar_profile}?t=${new Date().getTime()}`}
                                 alt={userData.nama}
                                 className="w-full h-full object-cover"
                             />
@@ -173,5 +188,14 @@ export default function Sidebar() {
                 </Link>
             </div>
         </aside>
+
+        {/* Overlay untuk mobile saat sidebar terbuka */}
+        {isOpen && (
+            <div
+                className="fixed inset-0 bg-black/50 backdrop-blur-sm z-30 lg:hidden"
+                onClick={() => setIsOpen(false)}
+            />
+        )}
+        </>
     );
 }

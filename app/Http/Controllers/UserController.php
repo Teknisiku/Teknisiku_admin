@@ -31,7 +31,13 @@ class UserController extends Controller
             ->timeout(10) // Tambahkan timeout biar nggak nunggu kelamaan kalau Express mati
             ->get($this->gatewayUrl);
 
-        // 3. Kembalikan response apa adanya dari Express ke Frontend/Dokumentasi API
+        // 3. Update Session dengan data terbaru dari API Gateway
+        if ($response->successful()) {
+            $userData = $response->json();
+            // Simpan ke session agar sidebar sinkron saat refresh
+            session(['user' => $userData]);
+        }
+
         return response()->json($response->json(), $response->status());
     }
 
@@ -64,6 +70,20 @@ class UserController extends Controller
                 '_method' => 'PATCH', // Method spoofing untuk Express
                 'nama' => $request->nama,
             ]);
+
+        // Update Session jika update berhasil
+        if ($response->successful()) {
+            $result = $response->json();
+            if (isset($result['data'])) {
+                session(['user' => $result['data']]);
+            }
+        }
+
+        // Jika request berasal dari Inertia (halaman Pengaturan),
+        // kembalikan redirect agar props di frontend otomatis terupdate.
+        if ($request->header('X-Inertia')) {
+            return back()->with('success', 'Profil berhasil diperbarui');
+        }
 
         return response()->json($response->json(), $response->status());
     }
