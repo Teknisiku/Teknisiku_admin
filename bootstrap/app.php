@@ -17,8 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin.only' => \App\Http\Middleware\EnsureIsAdmin::class,
         ]);
 
-        $middleware->api(append: [
-            \Illuminate\Session\Middleware\StartSession::class,
+        $middleware->web(append: [
+            // Jalankan sinkronisasi session setiap kali refresh halaman web
+            \App\Http\Middleware\SyncUserSession::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
         ]);
 

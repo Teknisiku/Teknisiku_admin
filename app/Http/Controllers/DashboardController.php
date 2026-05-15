@@ -15,8 +15,9 @@ class DashboardController extends Controller
         $baseUrl = 'http://localhost:3000/api';
 
         // 1. Ambil semua data dari API (Backend Express.js)
-        $userResponse = Http::withToken($token)->get("$baseUrl/user/profile");
-        $users = $userResponse->json() ?? [];
+        $allUsersRes = Http::withToken($token)->get("$baseUrl/user/all");
+        $users = $allUsersRes->json() ?? [];
+        // dd($users); // Debug: Pastikan data user sudah benar masuk ke DashboardController
 
         $transaksiResponse = Http::withToken($token)->get("$baseUrl/transaksi");
         $transactions = $transaksiResponse->json() ?? [];

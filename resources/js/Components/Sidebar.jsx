@@ -9,6 +9,8 @@ import {
     LogOut,
     UserCircle,
     ChevronRight,
+    Menu,
+    X,
 } from "lucide-react";
 import Modal from "@/Components/Modal";
 
@@ -16,6 +18,7 @@ export default function Sidebar() {
     const [showLogoutModal, setShowLogoutModal] = useState(false); // State untuk modal
     const { props, url } = usePage();
     const userData = props.user;
+    const [isOpen, setIsOpen] = useState(false);
 
     const handleLogout = () => {
         router.post("/logout"); // Eksekusi logout
@@ -156,7 +159,8 @@ export default function Sidebar() {
                     <div className="w-10 h-10 overflow-hidden rounded-xl border border-[#ee7711]/30 flex items-center justify-center bg-[#ee7711]/10 text-[#ee7711]">
                         {userData?.gambar_profile ? (
                             <img
-                                src={userData.gambar_profile}
+                                // Tambahkan timestamp agar browser tidak mengambil gambar lama dari cache
+                                src={`${userData.gambar_profile}?t=${new Date().getTime()}`}
                                 alt={userData.nama}
                                 className="w-full h-full object-cover"
                             />
@@ -216,5 +220,14 @@ export default function Sidebar() {
                 </p>
             </Modal>
         </aside>
+
+        {/* Overlay untuk mobile saat sidebar terbuka */}
+        {isOpen && (
+            <div
+                className="fixed inset-0 bg-black/50 backdrop-blur-sm z-30 lg:hidden"
+                onClick={() => setIsOpen(false)}
+            />
+        )}
+        </>
     );
 }

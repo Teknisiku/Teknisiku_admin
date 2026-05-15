@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\DashboardController;
@@ -67,6 +68,11 @@ Route::middleware(['web', 'admin.only'])
             'user' => session('admin'),
         ]);
     })->name('pengaturan');
+
+    // Route untuk menangani update data dari halaman pengaturan
+    Route::post('/update-profile', [UserController::class, 'updateProfile']);
+    Route::post('/delete-profile-picture', [UserController::class, 'deleteProfilePicture']);
+    Route::post('/change-password', [UserController::class, 'changePassword']);
 });
 
 Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
