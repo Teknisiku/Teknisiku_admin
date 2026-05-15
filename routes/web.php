@@ -34,7 +34,9 @@ Route::middleware(['web'])->group(function () {
     });
 });
 
-Route::middleware(['web', 'admin.only'])->group(function () {
+Route::middleware(['web', 'admin.only'])
+    ->prefix('admin')
+    ->group(function () {
 
     // Halaman Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');

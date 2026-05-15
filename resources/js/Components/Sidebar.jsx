@@ -1,7 +1,8 @@
-import React from "react";
-import { Link, usePage } from "@inertiajs/react";
+import React, { useState } from "react"; // Menambahkan useState
+import { Link, usePage, router } from "@inertiajs/react"; // Menambahkan router untuk logout manual
 import {
     LayoutDashboard,
+    Users,
     ClipboardList,
     Store,
     Settings,
@@ -9,18 +10,21 @@ import {
     UserCircle,
     ChevronRight,
 } from "lucide-react";
+import Modal from "@/Components/Modal";
 
 export default function Sidebar() {
-    // Mengambil data props langsung sesuai yang muncul di inspect page source kamu
+    const [showLogoutModal, setShowLogoutModal] = useState(false); // State untuk modal
     const { props, url } = usePage();
-
-    // Sesuaikan pengambilan data: data kamu ada di props.user (bukan props.auth.user)
     const userData = props.user;
 
-    const isActive = (path) => url.startsWith(path);
+    const handleLogout = () => {
+        router.post("/logout"); // Eksekusi logout
+    };
+
+    const isActive = (path) => url === path || url.startsWith(`${path}/`);
 
     return (
-        <aside className="w-64 bg-[#031225] border-r border-slate-800 flex flex-col h-screen sticky top-0 font-sans shadow-2xl">
+        <aside className="w-64 bg-[#031225] border-r border-slate-800 flex flex-col h-screen sticky top-0 font-sans shadow-2xl z-50">
             {/* Logo Section */}
             <div className="p-8 mb-4 flex items-center gap-3">
                 <div className="w-10 h-10 bg-[#ee7711] rounded-xl flex items-center justify-center font-black text-white text-xl shadow-lg shadow-orange-600/20">
@@ -42,100 +46,112 @@ export default function Sidebar() {
                     Main Menu
                 </p>
 
+                {/* Dashboard */}
                 <Link
-                    href="/dashboard"
-                    className={`flex items-center justify-between p-4 rounded-xl transition-all duration-200 group ${isActive("/dashboard") ? "bg-[#ee7711] text-white font-bold shadow-lg shadow-orange-600/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"}`}
+                    href="/admin/dashboard"
+                    className={`flex items-center justify-between p-4 rounded-xl transition-all duration-200 group ${isActive("/admin/dashboard") ? "bg-[#ee7711] text-white font-bold shadow-lg shadow-orange-600/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"}`}
                 >
                     <div className="flex items-center gap-3">
                         <LayoutDashboard
                             size={20}
                             className={
-                                isActive("/dashboard")
+                                isActive("/admin/dashboard")
                                     ? "text-white"
                                     : "text-slate-500 group-hover:text-orange-400"
                             }
                         />
                         <span className="text-sm">Dashboard</span>
                     </div>
-                    {isActive("/dashboard") && <ChevronRight size={14} />}
+                    {isActive("/admin/dashboard") && <ChevronRight size={14} />}
                 </Link>
 
+                {/* Daftar Pengguna */}
                 <Link
-                    href="/daftarpengguna"
-                    className={`flex items-center justify-between p-4 rounded-xl transition-all duration-200 group ${isActive("/daftarpengguna") ? "bg-[#ee7711] text-white font-bold shadow-lg shadow-orange-600/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"}`}
+                    href="/admin/pengguna/admin"
+                    className={`flex items-center justify-between p-4 rounded-xl transition-all duration-200 group ${isActive("/admin/pengguna") ? "bg-[#ee7711] text-white font-bold shadow-lg shadow-orange-600/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"}`}
                 >
                     <div className="flex items-center gap-3">
-                        <Store
+                        <Users
                             size={20}
                             className={
-                                isActive("/daftarpengguna")
+                                isActive("/admin/pengguna")
                                     ? "text-white"
                                     : "text-slate-500 group-hover:text-orange-400"
                             }
                         />
-                        <span className="text-sm">daftar pengguna</span>
+                        <span className="text-sm">Daftar Pengguna</span>
                     </div>
-                    {isActive("/daftarpengguna") && <ChevronRight size={14} />}
+                    {isActive("/admin/pengguna") && <ChevronRight size={14} />}
                 </Link>
 
+                {/* Pengajuan Toko */}
                 <Link
-                    href="/pengajuan"
-                    className={`flex items-center justify-between p-4 rounded-xl transition-all duration-200 group ${isActive("/pengajuan") ? "bg-[#ee7711] text-white font-bold shadow-lg shadow-orange-600/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"}`}
+                    href="/admin/pengajuan"
+                    className={`flex items-center justify-between p-4 rounded-xl transition-all duration-200 group ${isActive("/admin/pengajuan") ? "bg-[#ee7711] text-white font-bold shadow-lg shadow-orange-600/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"}`}
                 >
                     <div className="flex items-center gap-3">
-                        <Store
+                        <ClipboardList
                             size={20}
                             className={
-                                isActive("/pengajuan")
+                                isActive("/admin/pengajuan")
                                     ? "text-white"
                                     : "text-slate-500 group-hover:text-orange-400"
                             }
                         />
                         <span className="text-sm">Pengajuan Toko</span>
                     </div>
-                    {isActive("/cabang") && <ChevronRight size={14} />}
+                    {isActive("/admin/pengajuan") && <ChevronRight size={14} />}
                 </Link>
 
+                {/* Daftar Toko */}
                 <Link
-                    href="/daftartoko"
-                    className={`flex items-center justify-between p-4 rounded-xl transition-all duration-200 group ${isActive("/daftartoko") ? "bg-[#ee7711] text-white font-bold shadow-lg shadow-orange-600/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"}`}
+                    href="/admin/daftartoko"
+                    className={`flex items-center justify-between p-4 rounded-xl transition-all duration-200 group ${isActive("/admin/daftartoko") ? "bg-[#ee7711] text-white font-bold shadow-lg shadow-orange-600/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"}`}
                 >
                     <div className="flex items-center gap-3">
                         <Store
                             size={20}
                             className={
-                                isActive("/daftartoko")
+                                isActive("/admin/daftartoko")
                                     ? "text-white"
                                     : "text-slate-500 group-hover:text-orange-400"
                             }
                         />
                         <span className="text-sm">Daftar Toko</span>
                     </div>
-                    {isActive("/daftartoko") && <ChevronRight size={14} />}
+                    {isActive("/admin/daftartoko") && (
+                        <ChevronRight size={14} />
+                    )}
                 </Link>
 
+                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-8 mb-4 px-4 text-opacity-60">
+                    System
+                </p>
+
+                {/* Pengaturan */}
                 <Link
-                    href="/pengaturan"
-                    className={`flex items-center justify-between p-4 rounded-xl transition-all duration-200 group ${isActive("/pengaturan") ? "bg-[#ee7711] text-white font-bold shadow-lg shadow-orange-600/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"}`}
+                    href="/admin/pengaturan"
+                    className={`flex items-center justify-between p-4 rounded-xl transition-all duration-200 group ${isActive("/admin/pengaturan") ? "bg-[#ee7711] text-white font-bold shadow-lg shadow-orange-600/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"}`}
                 >
                     <div className="flex items-center gap-3">
                         <Settings
                             size={20}
                             className={
-                                isActive("/pengaturan")
+                                isActive("/admin/pengaturan")
                                     ? "text-white"
                                     : "text-slate-500 group-hover:text-orange-400"
                             }
                         />
                         <span className="text-sm">Pengaturan</span>
                     </div>
-                    {isActive("/pengaturan") && <ChevronRight size={14} />}
+                    {isActive("/admin/pengaturan") && (
+                        <ChevronRight size={14} />
+                    )}
                 </Link>
             </nav>
 
-            {/* User Profile & Logout Section (Paling Bawah) */}
+            {/* User Profile & Logout Section */}
             <div className="p-4 border-t border-slate-800 bg-[#020b17]/50 backdrop-blur-sm">
-                {/* User Info Card */}
                 <div className="flex items-center gap-3 mb-4 p-3 bg-slate-800/40 rounded-2xl border border-slate-700/50">
                     <div className="w-10 h-10 overflow-hidden rounded-xl border border-[#ee7711]/30 flex items-center justify-center bg-[#ee7711]/10 text-[#ee7711]">
                         {userData?.gambar_profile ? (
@@ -153,16 +169,15 @@ export default function Sidebar() {
                             {userData?.nama || "Administrator"}
                         </p>
                         <p className="text-[10px] font-black text-[#ee7711] uppercase tracking-tighter">
-                            {userData?.role || "Admin"}
+                            {userData?.role || "ADMIN"}
                         </p>
                     </div>
                 </div>
 
-                {/* Logout Button */}
-                <Link
-                    method="post"
-                    href="/logout"
-                    as="button"
+                {/* Tombol Logout memicu Modal */}
+                <button
+                    type="button"
+                    onClick={() => setShowLogoutModal(true)}
                     className="w-full flex items-center gap-3 p-4 text-red-400 hover:bg-red-500/10 rounded-xl transition-all duration-200 text-sm font-bold border border-transparent hover:border-red-500/20 group"
                 >
                     <LogOut
@@ -170,8 +185,36 @@ export default function Sidebar() {
                         className="group-hover:-translate-x-1 transition-transform"
                     />
                     Logout Sistem
-                </Link>
+                </button>
             </div>
+
+            {/* Modal Logout */}
+            <Modal
+                isOpen={showLogoutModal}
+                onClose={() => setShowLogoutModal(false)}
+                title="Konfirmasi Logout"
+                footer={
+                    <div className="flex gap-3">
+                        <button
+                            onClick={() => setShowLogoutModal(false)}
+                            className="px-4 py-2 text-sm text-slate-400 hover:text-white transition-colors"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            onClick={handleLogout}
+                            className="px-4 py-2 text-sm font-bold text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
+                        >
+                            Logout
+                        </button>
+                    </div>
+                }
+            >
+                <p className="text-sm text-slate-300">
+                    Apakah Anda yakin ingin keluar dari sistem{" "}
+                    <strong>TeknisiKu</strong>? Sesi Anda akan diakhiri.
+                </p>
+            </Modal>
         </aside>
     );
 }
