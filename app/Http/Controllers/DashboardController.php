@@ -14,88 +14,83 @@ class DashboardController extends Controller
         $token = session('access_token');
         $baseUrl = 'http://localhost:3000/api';
 
-        // 1. Ambil Data Pengguna
+        // 1. Ambil semua data dari API (Backend Express.js)
         $userResponse = Http::withToken($token)->get("$baseUrl/user/profile");
         $users = $userResponse->json() ?? [];
-        $totalUsers = count($users);
 
-        // 2. Ambil Data Transaksi & Hitung Cabang/Toko
         $transaksiResponse = Http::withToken($token)->get("$baseUrl/transaksi");
         $transactions = $transaksiResponse->json() ?? [];
 
-        $totalInvoices = count($transactions);
+        $tokoResponse = Http::withToken($token)->get("$baseUrl/toko");
+        $tokos = $tokoResponse->json() ?? [];
 
-        // --- PERBAIKAN DI SINI ---
-        // Kita definisikan $totalShops dan $totalBranches secara eksplisit
-        // Jika data toko/cabang ada di tabel terpisah, panggil API-nya.
-        // Jika tidak, hitung unik dari data transaksi.
-        $idsCabang = array_column($transactions, 'id_cabang');
-        $totalShops = count(array_unique($idsCabang));
-        $totalBranches = $totalShops; // Mendefinisikan variabel yang error tadi
-        // -------------------------
+        $cabangResponse = Http::withToken($token)->get("$baseUrl/cabang");
+        $cabangs = $cabangResponse->json() ?? [];
 
-        // --- PROSES DATA CHART PERTUMBUHAN (5 Bulan Terakhir) ---
+        // 2. Tentukan Titik Acuan Tanggal Terbaru (Anchor Point)
+        // Gabungkan semua created_at untuk mencari data yang paling baru (misal data Juni)
+        $allTimestamps = array_filter(array_merge(
+            array_column($users, 'created_at'),
+            array_column($transactions, 'created_at'),
+            array_column($tokos, 'created_at'),
+            array_column($cabangs, 'created_at')
+        ));
+
+        $latestDate = !empty($allTimestamps)
+            ? Carbon::parse(max($allTimestamps))
+            : Carbon::now();
+
+        // 3. Inisialisasi Rentang 6 Bulan Berdasarkan Data Terbaru
         $growthData = [];
-        for ($i = 4; $i >= 0; $i--) {
-            $date = Carbon::now()->subMonths($i);
+        for ($i = 5; $i >= 0; $i--) {
+            $date = (clone $latestDate)->subMonths($i);
+            $monthKey = $date->format('m-Y'); // Key unik agar tidak tertukar tahun
             $monthName = $date->translatedFormat('M');
-            $growthData[$monthName] = [
+
+            $growthData[$monthKey] = [
                 'name' => $monthName,
-                'users' => 0,
-                'invoices' => 0,
-                'total' => 0, // Akumulasi aktivitas untuk trend line
+                'total' => 0,
             ];
         }
 
-        $processedShops = [];
-        foreach ($users as $u) {
-            if (empty($u['created_at'])) continue;
-            $m = Carbon::parse($u['created_at'])->translatedFormat('M');
-            if (isset($growthData[$m])) {
-                $growthData[$m]['users']++;
-                $growthData[$m]['total']++;
-            }
-        }
-
-        foreach ($transactions as $t) {
-            if (empty($t['created_at'])) continue;
-            $m = Carbon::parse($t['created_at'])->translatedFormat('M');
-            if (isset($growthData[$m])) {
-                $growthData[$m]['invoices']++;
-                $growthData[$m]['total']++;
-
-                // Hitung pertumbuhan Toko & Cabang berdasarkan kemunculan pertama ID Cabang di transaksi
-                if (!empty($t['id_cabang']) && !in_array($t['id_cabang'], $processedShops)) {
-                    $processedShops[] = $t['id_cabang'];
-                    $growthData[$m]['total'] += 2; // Menambahkan bobot pertumbuhan Toko & Cabang
+        // 4. Akumulasi Seluruh Data ke Dalam Grafik
+        $collections = [$users, $transactions, $tokos, $cabangs];
+        foreach ($collections as $collection) {
+            foreach ($collection as $item) {
+                if (!empty($item['created_at'])) {
+                    $itemDate = Carbon::parse($item['created_at'])->format('m-Y');
+                    // Hanya hitung jika masuk dalam rentang 6 bulan yang sudah diinisialisasi
+                    if (isset($growthData[$itemDate])) {
+                        $growthData[$itemDate]['total']++;
+                    }
                 }
             }
         }
 
-        // --- PROSES DATA SEGMENTASI USER (Circle Chart) ---
+        // 5. Hitung Segmentasi User (Donut Chart)
         $roleCounts = ['admin' => 0, 'user' => 0, 'owner' => 0, 'teknisi' => 0];
         foreach ($users as $u) {
-            $r = strtolower($u['role'] ?? 'user');
-            if (array_key_exists($r, $roleCounts)) $roleCounts[$r]++;
+            $role = strtolower($u['role'] ?? 'user');
+            if (array_key_exists($role, $roleCounts)) {
+                $roleCounts[$role]++;
+            }
         }
 
         $roleData = [
-            ['name' => 'Admin', 'value' => $roleCounts['admin'], 'color' => '#8b5cf6'],
-            ['name' => 'User', 'value' => $roleCounts['user'], 'color' => '#3b82f6'],
-            ['name' => 'Owner', 'value' => $roleCounts['owner'], 'color' => '#10b981'],
-            ['name' => 'Teknisi', 'value' => $roleCounts['teknisi'], 'color' => '#ee7711'],
+            ['name' => 'ADMIN', 'value' => $roleCounts['admin'], 'color' => '#8b5cf6'],
+            ['name' => 'USER', 'value' => $roleCounts['user'], 'color' => '#3b82f6'],
+            ['name' => 'OWNER', 'value' => $roleCounts['owner'], 'color' => '#10b981'],
+            ['name' => 'TEKNISI', 'value' => $roleCounts['teknisi'], 'color' => '#ee7711'],
         ];
 
-        // Ambil 5 transaksi terbaru untuk tabel
-        $latestTransactions = array_slice($transactions, 0, 5);
-
+        // 6. Return Data ke Frontend Inertia
         return Inertia::render('dashboard', [
-            'totalUsers' => number_format($totalUsers),
-            'totalShops' => number_format($totalShops),
-            'totalBranches' => number_format($totalBranches), // Sekarang variabel sudah ada
-            'totalInvoices' => number_format($totalInvoices),
-            'latestTransactions' => $latestTransactions,
-            'growthData' => array_values($growthData),
+            'totalUsers' => count($users),
+            'totalShops' => count($tokos),
+            'totalBranches' => count($cabangs),
+            'totalInvoices' => count($transactions),
+            'latestTransactions' => array_slice($transactions, 0, 5), // Ambil 5 data terbaru saja
+            'growthData' => array_values($growthData), // Reset key jadi array numerik untuk Recharts
             'roleData' => $roleData,
         ]);
     }

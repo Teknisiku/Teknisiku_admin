@@ -40,7 +40,6 @@ export default function Dashboard() {
                     <div>
                         <div className="flex items-center gap-3">
                             <h1 className="text-2xl font-black text-white tracking-tight">Dashboard Utama</h1>
-                            <span className="bg-[#ee7711]/20 text-[#ee7711] text-[10px] font-black px-2 py-1 rounded shadow-sm">REAL-TIME DATA</span>
                         </div>
                         <p className="text-xs text-slate-500 mt-1">Pantau metrik utama platform TeknisiKu.</p>
                     </div>
@@ -82,6 +81,14 @@ export default function Dashboard() {
                                             <stop offset="95%" stopColor="#ee7711" stopOpacity={0}/>
                                         </linearGradient>
                                     </defs>
+                                    <XAxis
+                                        dataKey="name"
+                                        axisLine={false}
+                                        tickLine={false}
+                                        tick={{fill: '#64748b', fontSize: 10, fontWeight: 'bold'}}
+                                        dy={10}
+                                    />
+                                    <YAxis hide domain={['auto', 'auto']} />
                                     <Tooltip
                                         contentStyle={{ backgroundColor: '#020b17', border: '1px solid #1e293b', borderRadius: '12px', color: '#fff' }}
                                         itemStyle={{ color: '#ee7711', fontSize: '12px', fontWeight: 'bold' }}
@@ -145,10 +152,10 @@ export default function Dashboard() {
                                 {latestTransactions?.length > 0 ? latestTransactions.map((trx, idx) => (
                                     <tr key={idx} className="hover:bg-white/5 transition-colors group">
                                         <td className="px-8 py-5">
-                                            <span className="text-xs font-black text-[#ee7711]">#{trx.kode_qr?.toUpperCase() || "BAUBEWB"}</span>
+                                            <span className="text-xs font-black text-[#ee7711]">#{trx.kode_qr || "BAUBEWB"}</span>
                                         </td>
                                         <td className="px-8 py-5">
-                                            <p className="text-xs font-black text-white uppercase tracking-tighter">{trx.pengguna?.nama || "RIKO GEMBEL"}</p>
+                                            <p className="text-xs font-medium text-white tracking-tighter">{trx.pengguna?.nama || "RIKO GEMBEL"}</p>
                                         </td>
                                         <td className="px-8 py-5 flex items-center gap-2 text-slate-500">
                                             <MapPin size={12} />
