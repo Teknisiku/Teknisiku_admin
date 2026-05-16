@@ -73,7 +73,7 @@ class AuthController extends Controller
             }
 
             // Langsung lempar ke dashboard, nanti ditolak di sana
-            return redirect()->intended('/dashboard');
+            return redirect()->intended('admin/dashboard');
         }
 
         return back()->withErrors(['email' => 'Kredensial salah.']);
