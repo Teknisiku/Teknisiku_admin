@@ -5,6 +5,10 @@ import TabsBar from "@/Components/TabsBar";
 import Table from "@/Components/Table";
 import Pagination from "@/Components/Pagination";
 import Copyright from "@/Components/Copyright";
+import Button from "@/Components/Button";
+import { Plus } from "lucide-react";
+import Badge from "@/Components/Badge";
+;
 
 export default function DaftarPengguna({
     Admin,
@@ -54,7 +58,7 @@ export default function DaftarPengguna({
         verified: user.is_verified,
         initial: user.name.charAt(0),
     }));
-
+    
     return (
         <div className="flex min-h-screen bg-[#020b17]">
             <Head title="Daftar Pengguna" />
@@ -75,9 +79,15 @@ export default function DaftarPengguna({
                                 sistem.
                             </p>
                         </div>
-                        <button className="bg-[#ee7711] text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-lg shadow-orange-600/20 hover:bg-orange-600 transition-all">
-                            Tambah Pengguna
-                        </button>
+                            <div className="w-[200px]">
+                                <Button
+                                    variant="warning"
+                                    className="flex items-center gap-2"
+                                >
+                                    <Plus size={18} />
+                                    Tambah Pengguna
+                                </Button>
+                            </div>
                     </div>
                     <TabsBar tabs={navigationTabs} />
                     {/* Table Container */}
