@@ -6,6 +6,7 @@ use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PengajuanController;
 
 Route::get('/', function () {
     return Inertia::render('Welcome');
@@ -64,4 +65,8 @@ Route::middleware(['admin.only'])
         Route::post('/update-profile', [UserController::class, 'updateProfile']);
         Route::post('/delete-profile-picture', [UserController::class, 'deleteProfilePicture']);
         Route::post('/change-password', [UserController::class, 'changePassword']);
+
+        Route::get('/admin/pengajuan/ajuan',
+        [PengajuanController::class, 'ajuan']);
+        
     });
