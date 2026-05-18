@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { Head, usePage } from '@inertiajs/react';
 import Sidebar from '@/Components/Sidebar';
 import SearchBar from '@/Components/SearchBar';
+import DataNotFound from '@/Components/DataNotFound';
 
 export default function Cabang() {
     const { props } = usePage();
-    const user = props.user; // Mengambil data user (RikoGembel) agar Sidebar tidak error
+    const user = props.user; // Mengambil data user agar Sidebar tidak error
     const [search, setSearch] = useState('');
     const [tokos, setTokos] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -15,7 +16,6 @@ export default function Cabang() {
             .then((res) => res.json())
             .then((data) => {
                 console.log('DATA API:', data);
-    
                 setTokos(data);
                 setLoading(false);
             })
@@ -25,6 +25,7 @@ export default function Cabang() {
             });
     }, []);
 
+    // Memfilter toko berdasarkan input di SearchBar
     const filteredToko = tokos.filter((toko) =>
         (toko.nama_toko || '')
             .toLowerCase()
@@ -34,7 +35,6 @@ export default function Cabang() {
             .toLowerCase()
             .includes(search.toLowerCase())
     );
-
 
     return (
         <div className="flex min-h-screen bg-[#020b17]">
@@ -61,10 +61,11 @@ export default function Cabang() {
                         <div className="p-6 border-b border-slate-800">
                             <SearchBar
                                 value={search}
-                                onChange={setSearch}
+                                onChange={setSearch} // <-- SUDAH DI-FIX (Sebelumnya typo setSetch)
                                 placeholder="Cari toko..."
                             />
                         </div>
+                        
                         <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="bg-slate-800/30">
@@ -77,10 +78,7 @@ export default function Cabang() {
                             <tbody>
                                 {loading ? (
                                     <tr>
-                                        <td
-                                            colSpan="4"
-                                            className="p-10 text-center text-slate-500"
-                                        >
+                                        <td colSpan="4" className="p-10 text-center text-slate-500">
                                             Loading...
                                         </td>
                                     </tr>
@@ -94,22 +92,18 @@ export default function Cabang() {
                                                 <p className="text-white font-bold text-sm">
                                                     {toko.nama_toko}
                                                 </p>
-
                                                 <p className="text-slate-500 text-[10px] truncate max-w-[250px]">
                                                     ID: {toko.id_toko}
                                                 </p>
                                             </td>
-
                                             <td className="p-4 text-slate-400 text-sm">
                                                 {toko.deskripsi}
                                             </td>
-
                                             <td className="p-4">
                                                 <span className="bg-green-500/10 text-green-500 px-3 py-1 rounded-full text-[10px] font-black uppercase border border-green-500/20">
                                                     Aktif
                                                 </span>
                                             </td>
-
                                             <td className="p-4 text-center">
                                                 <button className="text-[#ee7711] hover:text-white text-xs font-bold transition-colors">
                                                     Detail
@@ -118,22 +112,15 @@ export default function Cabang() {
                                         </tr>
                                     ))
                                 ) : (
+                                    /* Kondisi saat hasil ketikan pencarianmu tidak menghasilkan data apa pun */
                                     <tr>
-                                        <td
-                                            colSpan="4"
-                                            className="p-10 text-center text-slate-500 italic"
-                                        >
-                                            Data toko tidak ditemukan.
+                                        <td colSpan="4" className="p-0">
+                                            <DataNotFound message="Data tidak ditemukan" />
                                         </td>
                                     </tr>
                                 )}
                             </tbody>
                         </table>
-
-                        {/* Empty State Fallback (Jika data kosong) */}
-                        <div className="p-12 text-center hidden">
-                            <p className="text-slate-500 text-sm italic">Belum ada toko yang terdaftar.</p>
-                        </div>
                     </div>
                 </div>
             </main>
