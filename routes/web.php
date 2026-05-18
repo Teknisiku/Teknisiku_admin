@@ -3,6 +3,7 @@
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\DeviceController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\DashboardController;
@@ -17,7 +18,6 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // --- Route Admin ---
-// Digabungkan dalam satu group dengan prefix 'admin' agar rapi dan sesuai dengan Sidebar.jsx
 Route::middleware(['admin.only'])
     ->prefix('admin')
     ->name('admin.')
@@ -26,18 +26,16 @@ Route::middleware(['admin.only'])
         // Dashboard Admin
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-        // Daftar Pengguna
-        Route::get('/pengguna/admin', function () {
-            return Inertia::render('penggunaTabsAdmin', [
-                'user' => session('admin'),
-            ]);
-        })->name('/pengguna/admin');
+        // ====== DAFTAR PENGGUNA - 4 TAB ======
+        Route::get('/pengguna/admin',   [UserController::class, 'indexAdmin'])  ->name('pengguna.admin');
+        Route::get('/pengguna/user',    [UserController::class, 'indexUser'])   ->name('pengguna.user');
+        Route::get('/pengguna/teknisi', [UserController::class, 'indexTeknisi'])->name('pengguna.teknisi');
+        Route::get('/pengguna/owner',   [UserController::class, 'indexOwner'])  ->name('pengguna.owner');
 
-        Route::get('/pengguna/user', function () {
-            return Inertia::render('penggunaTabsUser', [
-                'user' => session('admin'),
-            ]);
-        })->name('/pengguna/user');
+        // ====== PERANGKAT MILIK USER TERTENTU (untuk modal Lihat Perangkat di tab Pengguna) ======
+        Route::get('/pengguna/user/{userId}/perangkat', [DeviceController::class, 'devicesByUser'])
+            ->name('pengguna.user.perangkat');
+
 
         // Halaman Pengajuan Toko
         Route::get('/pengajuan', function () {
@@ -46,7 +44,7 @@ Route::middleware(['admin.only'])
             ]);
         })->name('pengajuan');
 
-        // Halaman Daftar Toko (DaftarToko)
+        // Halaman Daftar Toko
         Route::get('/daftartoko', function () {
             return Inertia::render('daftartoko', [
                 'user' => session('admin'),
@@ -60,8 +58,8 @@ Route::middleware(['admin.only'])
             ]);
         })->name('pengaturan');
 
-        // Route untuk menangani update data dari halaman pengaturan
-        Route::post('/update-profile', [UserController::class, 'updateProfile']);
-        Route::post('/delete-profile-picture', [UserController::class, 'deleteProfilePicture']);
-        Route::post('/change-password', [UserController::class, 'changePassword']);
+        // Route Profile & Password
+        Route::post('/update-profile',        [UserController::class, 'updateProfile']);
+        Route::post('/delete-profile-picture',[UserController::class, 'deleteProfilePicture']);
+        Route::post('/change-password',       [UserController::class, 'changePassword']);
     });

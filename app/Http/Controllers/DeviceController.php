@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Inertia\Inertia;
 
 /**
  * @group Device Management
@@ -11,12 +12,10 @@ use Illuminate\Support\Facades\Http;
  */
 class DeviceController extends Controller
 {
-    // Mengambil URL Gateway dari .env agar dinamis
     protected $gatewayUrl;
 
     public function __construct()
     {
-        // Menghapus trailing slash agar URL tidak double slash
         $this->gatewayUrl = rtrim(env('GATEWAY_URL', 'http://localhost:3000/api/perangkat'), '/');
     }
 
@@ -39,6 +38,7 @@ class DeviceController extends Controller
             }
 
             return response()->json($response->json(), $response->status());
+
         } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Gateway tidak merespon. Pastikan Express berjalan di port 3000.'
@@ -52,10 +52,67 @@ class DeviceController extends Controller
      */
     public function allDevices()
     {
-        $token = session('access_token');
+        $token    = session('access_token');
         $response = Http::withToken($token)->get("{$this->gatewayUrl}/all");
 
         return response()->json($response->json(), $response->status());
+    }
+
+    /**
+     * Halaman Perangkat Milik User Tertentu (Admin View)
+     * Dipanggil saat admin klik "Lihat Perangkat" di tab Pengguna
+     * @authenticated
+     * @urlParam userId string required ID User pemilik perangkat.
+     */
+    public function devicesByUser($userId)
+    {
+        $token = session('access_token');
+
+        try {
+            $response = Http::withToken($token)
+                ->get("{$this->gatewayUrl}/user/{$userId}");
+
+            if ($response->failed()) {
+                \Log::error('DeviceController: Gagal ambil perangkat user', [
+                    'userId' => $userId,
+                    'status' => $response->status(),
+                    'body'   => $response->body(),
+                ]);
+
+                // Tetap render halaman dengan data kosong + pesan error
+                return Inertia::render('penggunaPerangkat', [
+                    'user'    => session('admin'),
+                    'devices' => [],
+                    'userId'  => $userId,
+                    'error'   => 'Gagal memuat perangkat. Coba lagi nanti.',
+                ]);
+            }
+
+            $raw     = $response->json();
+            $devices = $raw['data'] ?? $raw ?? [];
+
+            // Pastikan selalu array
+            if (!is_array($devices)) {
+                $devices = [];
+            }
+
+            return Inertia::render('penggunaPerangkat', [
+                'user'    => session('admin'),
+                'devices' => $devices,
+                'userId'  => $userId,
+                'error'   => null,
+            ]);
+
+        } catch (\Exception $e) {
+            \Log::error('DeviceController: Exception', ['message' => $e->getMessage()]);
+
+            return Inertia::render('penggunaPerangkat', [
+                'user'    => session('admin'),
+                'devices' => [],
+                'userId'  => $userId,
+                'error'   => 'Gateway tidak merespon.',
+            ]);
+        }
     }
 
     /**
@@ -66,17 +123,16 @@ class DeviceController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'nama' => 'required|string',
-            'deskripsi' => 'required|string',
-            'merk' => 'required|string',
-            'model' => 'required|string',
+            'nama'          => 'required|string',
+            'deskripsi'     => 'required|string',
+            'merk'          => 'required|string',
+            'model'         => 'required|string',
             'serial_number' => 'required|string',
-            'foto_perangkat' => 'required|image|mimes:jpeg,png,jpg|max:2048',
+            'foto_perangkat'=> 'required|image|mimes:jpeg,png,jpg|max:2048',
         ]);
 
         $token = session('access_token') ?? $request->bearerToken();
 
-        // Mengirim data multipart (Form Data) ke Express
         $response = Http::withToken($token)
             ->attach(
                 'foto_perangkat',
@@ -88,24 +144,24 @@ class DeviceController extends Controller
         return response()->json($response->json(), $response->status());
     }
 
+    /**
+     * Update Perangkat
+     * @authenticated
+     */
     public function update(Request $request, $id)
     {
-        // 1. Validasi Input Laravel
         $request->validate([
-            'nama' => 'required|string',
-            'deskripsi' => 'required|string',
-            'merk' => 'required|string',
-            'model' => 'required|string',
+            'nama'          => 'required|string',
+            'deskripsi'     => 'required|string',
+            'merk'          => 'required|string',
+            'model'         => 'required|string',
             'serial_number' => 'required|string',
-            'foto_perangkat' => 'required|image|mimes:jpeg,png,jpg|max:2048',
+            'foto_perangkat'=> 'required|image|mimes:jpeg,png,jpg|max:2048',
         ]);
 
         $token = session('access_token') ?? $request->bearerToken();
+        $api   = Http::asMultipart()->withToken($token);
 
-        // 2. Siapkan Request Multipart
-        $api = Http::asMultipart()->withToken($token);
-
-        // Lampirkan file jika ada
         if ($request->hasFile('foto_perangkat')) {
             $api->attach(
                 'foto_perangkat',
@@ -114,12 +170,9 @@ class DeviceController extends Controller
             );
         }
 
-        // 3. Tembak ke Express
-        $url = "{$this->gatewayUrl}/{$id}";
-
-        $response = $api->post($url, array_merge(
+        $response = $api->post("{$this->gatewayUrl}/{$id}", array_merge(
             $request->except(['foto_perangkat', '_method']),
-            ['_method' => 'PATCH'] // Tetap kirim spoofing sebagai identitas update
+            ['_method' => 'PATCH']
         ));
 
         return response()->json($response->json(), $response->status());
@@ -132,7 +185,7 @@ class DeviceController extends Controller
      */
     public function destroy($id)
     {
-        $token = session('access_token');
+        $token    = session('access_token');
         $response = Http::withToken($token)->delete("{$this->gatewayUrl}/{$id}");
 
         return response()->json($response->json(), $response->status());
