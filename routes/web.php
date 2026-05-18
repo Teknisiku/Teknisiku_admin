@@ -6,6 +6,9 @@ use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\TokoAdminController;
+use App\Http\Controllers\CabangTokoAdminController;
+
 
 Route::get('/', function () {
     return Inertia::render('Welcome');
@@ -53,6 +56,19 @@ Route::middleware(['admin.only'])
             ]);
         })->name('daftartoko');
 
+        Route::get('/daftartoko', [TokoAdminController::class, 'index'])->name('daftartoko');
+
+        Route::get('/cabang-toko', [CabangTokoAdminController::class, 'index']);
+
+        //Halaman Cabang Toko 
+        Route::get('/cabangtoko', function (\Illuminate\Http\Request $request) {
+            return Inertia::render('cabangtoko', [
+                'user' => session('admin'),
+                // Menangkap data brand_id dari URL (?brand_id=...) lalu dikirim ke React props
+                'brand_id' => $request->query('brand_id') 
+            ]);
+        })->name('cabangtoko');
+        
         // Halaman Pengaturan
         Route::get('/pengaturan', function () {
             return Inertia::render('pengaturan', [
@@ -64,4 +80,8 @@ Route::middleware(['admin.only'])
         Route::post('/update-profile', [UserController::class, 'updateProfile']);
         Route::post('/delete-profile-picture', [UserController::class, 'deleteProfilePicture']);
         Route::post('/change-password', [UserController::class, 'changePassword']);
+        
     });
+
+
+    
