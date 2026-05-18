@@ -84,9 +84,15 @@ class AuthController extends Controller
         // Pastikan menggunakan Auth bawaan Laravel
         \Illuminate\Support\Facades\Auth::logout();
 
-        // Hapus session agar benar-benar bersih
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        // Hapus session agar benar-benar bersih (cek dulu apakah session ada)
+        if ($request->hasSession()) {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+
+        if ($request->wantsJson()) {
+            return response()->json(['message' => 'Berhasil logout.'], 200);
+        }
 
         return redirect('/login')->with('status', 'Berhasil logout.');
     }
