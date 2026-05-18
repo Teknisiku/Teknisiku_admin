@@ -1,26 +1,32 @@
-// penggunaTabsAdmin.jsx
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { Link, usePage, router } from "@inertiajs/react";
 import Sidebar from "@/Components/Sidebar";
 import Modal from "@/Components/Modal";
+import SearchBar from "@/Components/SearchBar"; // Pastikan pathnya benar
 
 export default function PenggunaTabsAdmin({ usersFromBackend, Admin, Pengguna, Teknisi, Owner }) {
     const { url } = usePage();
     const [showAddModal, setShowAddModal] = useState(false);
-    const [confirmDelete, setConfirmDelete] = useState(null); // menyimpan user yang akan dihapus
+    const [confirmDelete, setConfirmDelete] = useState(null);
+    const [searchQuery, setSearchQuery] = useState("");
 
-    const displayData = usersFromBackend ?? [];
+    const rawData = usersFromBackend ?? [];
+
+    // Filter data berdasarkan SearchBar
+    const filteredData = useMemo(() => {
+        return rawData.filter((user) => {
+            const name = (user.nama ?? user.name ?? "").toLowerCase();
+            const email = (user.email ?? "").toLowerCase();
+            return name.includes(searchQuery.toLowerCase()) || email.includes(searchQuery.toLowerCase());
+        });
+    }, [rawData, searchQuery]);
 
     const tabs = [
-        { name: "Admin",    href: "/admin/pengguna/admin",   count: Admin    ?? 0 },
-        { name: "Pengguna", href: "/admin/pengguna/user",    count: Pengguna ?? 0 },
-        { name: "Teknisi",  href: "/admin/pengguna/teknisi", count: Teknisi  ?? 0 },
-        { name: "Owner",    href: "/admin/pengguna/owner",   count: Owner    ?? 0 },
+        { name: "Admin",    href: "/admin/pengguna/admin",    count: Admin    ?? 0 },
+        { name: "Pengguna", href: "/admin/pengguna/user",     count: Pengguna ?? 0 },
+        { name: "Teknisi",  href: "/admin/pengguna/teknisi",  count: Teknisi  ?? 0 },
+        { name: "Owner",    href: "/admin/pengguna/owner",    count: Owner    ?? 0 },
     ];
-
-    const handleDelete = (user) => {
-        setConfirmDelete(user); // buka modal konfirmasi hapus
-    };
 
     const confirmHapus = () => {
         if (!confirmDelete) return;
@@ -41,7 +47,7 @@ export default function PenggunaTabsAdmin({ usersFromBackend, Admin, Pengguna, T
                     <div className="flex items-start justify-between mb-8">
                         <div>
                             <h2 className="text-white text-2xl font-black tracking-tight">
-                                Manajemen Pengguna Admin
+                                Manajemen Pengguna
                             </h2>
                             <p className="text-slate-400 text-xs mt-1">
                                 Kelola seluruh akun pelanggan dan teknisi dalam sistem.
@@ -55,36 +61,38 @@ export default function PenggunaTabsAdmin({ usersFromBackend, Admin, Pengguna, T
                         </button>
                     </div>
 
-                    {/* TABS */}
-                    <div className="flex gap-6 border-b border-slate-800 mb-6">
-                        {tabs.map((tab, index) => {
-                            const isActive =
-                                url === tab.href ||
-                                (url === "/admin/pengguna" && tab.name === "Admin");
-
-                            return (
-                                <Link
-                                    key={index}
-                                    href={tab.href}
-                                    className={`pb-3 flex items-center gap-2 text-sm font-bold transition-all duration-200 border-b-2 -mb-[2px] ${
-                                        isActive
-                                            ? "text-[#ee7711] border-[#ee7711]"
-                                            : "text-slate-400 border-transparent hover:text-white"
-                                    }`}
-                                >
-                                    {tab.name}
-                                    <span
-                                        className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
-                                            isActive
-                                                ? "bg-white text-black"
-                                                : "bg-slate-800 text-slate-300"
+                    {/* SEARCH & TABS */}
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                        <div className="flex gap-6 border-b border-slate-800 md:border-none">
+                            {tabs.map((tab, index) => {
+                                const isActive = url === tab.href || (url === "/admin/pengguna" && tab.name === "Admin");
+                                return (
+                                    <Link
+                                        key={index}
+                                        href={tab.href}
+                                        className={`pb-3 flex items-center gap-2 text-sm font-bold transition-all duration-200 border-b-2 -mb-[2px] ${
+                                            isActive ? "text-[#ee7711] border-[#ee7711]" : "text-slate-400 border-transparent hover:text-white"
                                         }`}
                                     >
-                                        {tab.count}
-                                    </span>
-                                </Link>
-                            );
-                        })}
+                                        {tab.name}
+                                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+                                            isActive ? "bg-white text-black" : "bg-slate-800 text-slate-300"
+                                        }`}>
+                                            {tab.count}
+                                        </span>
+                                    </Link>
+                                );
+                            })}
+                        </div>
+
+                        {/* IMPLEMENTASI SEARCHBAR */}
+                        <div className="w-full md:w-80">
+                            <SearchBar
+                                value={searchQuery}
+                                onChange={setSearchQuery}
+                                placeholder="Cari nama atau email..."
+                            />
+                        </div>
                     </div>
 
                     {/* TABLE */}
@@ -92,6 +100,9 @@ export default function PenggunaTabsAdmin({ usersFromBackend, Admin, Pengguna, T
                         <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="bg-[#041833]/50">
+                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50 w-16 text-center">
+                                        NO
+                                    </th>
                                     <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50">
                                         NAMA & EMAIL
                                     </th>
@@ -107,25 +118,38 @@ export default function PenggunaTabsAdmin({ usersFromBackend, Admin, Pengguna, T
                                 </tr>
                             </thead>
                             <tbody>
-                                {displayData.length === 0 ? (
+                                {filteredData.length === 0 ? (
                                     <tr>
-                                        <td colSpan={4} className="p-8 text-center text-slate-500 text-sm">
-                                            Tidak ada data admin.
+                                        <td colSpan={5} className="p-8 text-center text-slate-500 text-sm">
+                                            Data tidak ditemukan.
                                         </td>
                                     </tr>
                                 ) : (
-                                    displayData.map((row, index) => (
+                                    filteredData.map((row, index) => (
                                         <tr
                                             key={row.id ?? index}
                                             className={`border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors ${
-                                                row.is_self ? "bg-[#ee7711]/5" : "" // highlight subtle baris sendiri
+                                                row.is_self ? "bg-[#ee7711]/5" : ""
                                             }`}
                                         >
-                                            {/* Nama & Email */}
+                                            {/* NOMOR INCREMENT */}
+                                            <td className="p-4 text-center text-slate-500 text-xs font-bold">
+                                                {index + 1}
+                                            </td>
+
+                                            {/* Nama & Email (Avatar Gambar Profile) */}
                                             <td className="p-4 flex items-center gap-4">
-                                                <div className="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center text-sm text-white font-bold shadow-inner">
-                                                    {row.initial ?? (row.nama ?? row.name ?? "?").charAt(0).toUpperCase()}
-                                                </div>
+                                                {row.gambar_profile ? (
+                                                    <img
+                                                        src={row.gambar_profile}
+                                                        alt={row.nama}
+                                                        className="w-10 h-10 rounded-full object-cover border border-slate-700 shadow-md"
+                                                    />
+                                                ) : (
+                                                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center text-sm text-white font-bold shadow-inner border border-slate-700">
+                                                        {(row.nama ?? row.name ?? "?").charAt(0).toUpperCase()}
+                                                    </div>
+                                                )}
                                                 <div>
                                                     <p className="text-white font-bold text-sm tracking-wide flex items-center gap-2">
                                                         {row.nama ?? row.name}
@@ -141,42 +165,25 @@ export default function PenggunaTabsAdmin({ usersFromBackend, Admin, Pengguna, T
                                                 </div>
                                             </td>
 
-                                            {/* Role */}
                                             <td className="p-4 text-center">
                                                 <span className="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-red-500/10 text-[#ff4d4d] border border-red-500/20">
-                                                    {row.role ?? row.role_name ?? "ADMIN"}
+                                                    {row.role ?? "ADMIN"}
                                                 </span>
                                             </td>
 
-                                            {/* Verifikasi */}
                                             <td className="p-4 text-center">
-                                                <div
-                                                    className={`flex items-center justify-center gap-2 ${
-                                                        row.verified || row.is_verified
-                                                            ? "text-[#00e676]"
-                                                            : "text-yellow-400"
-                                                    }`}
-                                                >
-                                                    <div
-                                                        className={`w-1.5 h-1.5 rounded-full ${
-                                                            row.verified || row.is_verified
-                                                                ? "bg-[#00e676] shadow-[0_0_8px_rgba(0,230,118,0.6)]"
-                                                                : "bg-yellow-400"
-                                                        }`}
-                                                    ></div>
+                                                <div className={`flex items-center justify-center gap-2 ${row.verified || row.is_verified ? "text-[#00e676]" : "text-yellow-400"}`}>
+                                                    <div className={`w-1.5 h-1.5 rounded-full ${row.verified || row.is_verified ? "bg-[#00e676] shadow-[0_0_8px_rgba(0,230,118,0.6)]" : "bg-yellow-400"}`}></div>
                                                     <span className="text-[10px] font-black uppercase tracking-widest">
                                                         {row.verified || row.is_verified ? "VERIFIED" : "PENDING"}
                                                     </span>
                                                 </div>
                                             </td>
 
-                                            {/* Aksi — hanya HAPUS, dan hanya untuk akun selain diri sendiri */}
                                             <td className="p-4 text-right pr-8">
-                                                {row.is_self ? (
-                                                    <span className="text-slate-700 text-xs select-none">—</span>
-                                                ) : (
+                                                {!row.is_self && (
                                                     <button
-                                                        onClick={() => handleDelete(row)}
+                                                        onClick={() => setConfirmDelete(row)}
                                                         className="text-[#ff4d4d] hover:text-red-300 text-[11px] font-black transition-colors uppercase tracking-widest"
                                                     >
                                                         HAPUS
@@ -191,7 +198,6 @@ export default function PenggunaTabsAdmin({ usersFromBackend, Admin, Pengguna, T
                     </div>
                 </div>
 
-                {/* FOOTER */}
                 <div className="mt-12 text-center pb-4">
                     <p className="text-slate-600 text-[10px] font-bold uppercase tracking-widest">
                         © 2026 TEKNISIKU - ALL RIGHTS RESERVED
@@ -200,80 +206,33 @@ export default function PenggunaTabsAdmin({ usersFromBackend, Admin, Pengguna, T
             </main>
 
             {/* MODAL TAMBAH ADMIN */}
-            <Modal
-                isOpen={showAddModal}
-                onClose={() => setShowAddModal(false)}
-                title="Tambah Akun Admin"
-                footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <button
-                            onClick={() => setShowAddModal(false)}
-                            className="px-4 py-2 text-sm font-bold text-slate-400 hover:text-white transition-colors"
-                        >
-                            Batal
-                        </button>
-                        <button className="px-4 py-2 text-sm font-bold text-white bg-[#ee7711] rounded-lg hover:bg-orange-600 transition-colors">
-                            Simpan Admin
-                        </button>
-                    </div>
-                }
-            >
+            <Modal isOpen={showAddModal} onClose={() => setShowAddModal(false)} title="Tambah Akun Admin">
                 <div className="space-y-4 pt-2">
-                    <p className="text-sm text-slate-400 mb-4">
-                        Isi form di bawah ini untuk mendaftarkan akun administrator baru.
-                    </p>
+                    <p className="text-sm text-slate-400 mb-4">Isi form di bawah ini untuk mendaftarkan akun administrator baru.</p>
                     <div>
-                        <label className="block text-xs font-bold text-slate-300 uppercase tracking-widest mb-2">
-                            Nama Lengkap
-                        </label>
-                        <input
-                            type="text"
-                            className="w-full bg-[#031225] border border-slate-700 rounded-lg p-3 text-white focus:border-[#ee7711] focus:ring-1 focus:ring-[#ee7711] outline-none text-sm"
-                            placeholder="Masukkan nama..."
-                        />
+                        <label className="block text-xs font-bold text-slate-300 uppercase tracking-widest mb-2">Nama Lengkap</label>
+                        <input type="text" className="w-full bg-[#031225] border border-slate-700 rounded-lg p-3 text-white focus:border-[#ee7711] outline-none text-sm" placeholder="Masukkan nama..." />
                     </div>
                     <div>
-                        <label className="block text-xs font-bold text-slate-300 uppercase tracking-widest mb-2">
-                            Email
-                        </label>
-                        <input
-                            type="email"
-                            className="w-full bg-[#031225] border border-slate-700 rounded-lg p-3 text-white focus:border-[#ee7711] focus:ring-1 focus:ring-[#ee7711] outline-none text-sm"
-                            placeholder="admin@teknisiku.id"
-                        />
+                        <label className="block text-xs font-bold text-slate-300 uppercase tracking-widest mb-2">Email</label>
+                        <input type="email" className="w-full bg-[#031225] border border-slate-700 rounded-lg p-3 text-white focus:border-[#ee7711] outline-none text-sm" placeholder="admin@teknisiku.id" />
+                    </div>
+                    <div className="flex justify-end gap-3 mt-6">
+                        <button onClick={() => setShowAddModal(false)} className="px-4 py-2 text-sm font-bold text-slate-400 hover:text-white transition-colors">Batal</button>
+                        <button className="px-4 py-2 text-sm font-bold text-white bg-[#ee7711] rounded-lg hover:bg-orange-600">Simpan Admin</button>
                     </div>
                 </div>
             </Modal>
 
             {/* MODAL KONFIRMASI HAPUS */}
-            <Modal
-                isOpen={!!confirmDelete}
-                onClose={() => setConfirmDelete(null)}
-                title="Konfirmasi Hapus Admin"
-                footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <button
-                            onClick={() => setConfirmDelete(null)}
-                            className="px-4 py-2 text-sm font-bold text-slate-400 hover:text-white transition-colors"
-                        >
-                            Batal
-                        </button>
-                        <button
-                            onClick={confirmHapus}
-                            className="px-4 py-2 text-sm font-bold text-white bg-red-600 rounded-lg hover:bg-red-500 transition-colors"
-                        >
-                            Ya, Hapus
-                        </button>
-                    </div>
-                }
-            >
+            <Modal isOpen={!!confirmDelete} onClose={() => setConfirmDelete(null)} title="Konfirmasi Hapus Admin">
                 <p className="text-sm text-slate-400 pt-2">
-                    Kamu yakin ingin menghapus akun{" "}
-                    <span className="text-white font-bold">
-                        {confirmDelete?.nama ?? confirmDelete?.name}
-                    </span>
-                    ? Tindakan ini tidak dapat dibatalkan.
+                    Kamu yakin ingin menghapus akun <span className="text-white font-bold">{confirmDelete?.nama ?? confirmDelete?.name}</span>? Tindakan ini tidak dapat dibatalkan.
                 </p>
+                <div className="flex justify-end gap-3 mt-6">
+                    <button onClick={() => setConfirmDelete(null)} className="px-4 py-2 text-sm font-bold text-slate-400 hover:text-white">Batal</button>
+                    <button onClick={confirmHapus} className="px-4 py-2 text-sm font-bold text-white bg-red-600 rounded-lg hover:bg-red-500">Ya, Hapus</button>
+                </div>
             </Modal>
         </div>
     );
