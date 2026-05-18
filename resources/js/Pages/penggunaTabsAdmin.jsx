@@ -3,6 +3,8 @@ import { Head, usePage } from "@inertiajs/react";
 import Sidebar from "@/Components/Sidebar";
 import TabsBar from "@/Components/TabsBar";
 import Table from "@/Components/Table";
+import Pagination from "@/Components/Pagination";
+import Copyright from "@/Components/Copyright";
 import Button from "@/Components/Button";
 import { Plus } from "lucide-react";
 import Badge from "@/Components/Badge";
@@ -92,7 +94,9 @@ export default function DaftarPengguna({
                     <div className="bg-[#031225] border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
                         <Table headers={headers} data={tableData} />
                     </div>
+                    <Pagination links={usersFromBackend?.links || []} />
                 </div>
+                <Copyright />
             </main>
         </div>
     );
