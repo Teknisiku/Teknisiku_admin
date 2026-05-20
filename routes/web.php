@@ -58,15 +58,14 @@ Route::middleware(['admin.only'])
 
         Route::get('/daftartoko', [TokoAdminController::class, 'index'])->name('daftartoko');
 
-        Route::get('/cabang-toko', [CabangTokoAdminController::class, 'index']);
-
-        //Halaman Cabang Toko 
-        Route::get('/cabangtoko', function (\Illuminate\Http\Request $request) {
-            return Inertia::render('cabangtoko', [
-                'user' => session('admin'),
-                // Menangkap data brand_id dari URL (?brand_id=...) lalu dikirim ke React props
-                'brand_id' => $request->query('brand_id') 
-            ]);
+        Route::get('/cabangtoko', function (
+            \Illuminate\Http\Request $request,
+            \App\Http\Controllers\CabangTokoAdminController $controller
+        ) {
+        
+            // Jalankan controller agar API dipanggil
+            return $controller->index($request);
+        
         })->name('cabangtoko');
         
         // Halaman Pengaturan
