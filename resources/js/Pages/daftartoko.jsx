@@ -105,7 +105,7 @@ export default function Cabang() {
                                             {/* Aksi Detail */}
                                             <td className="p-4 text-center">
                                                 <Link 
-                                                    href={`/admin/cabangtoko?brand_id=${toko.id_toko}`}
+                                                    href={`/admin/cabangtoko?id_toko=${toko.id_toko}`}
                                                     className="text-[#ee7711] hover:text-white text-xs font-bold transition-colors inline-block"
                                                 >
                                                     Detail
