@@ -47,6 +47,15 @@ Route::middleware(['admin.only'])
             ]);
         })->name('pengajuan');
 
+        Route::get('/pengajuan/ajuan',
+        [PengajuanController::class, 'ajuan']);
+
+        Route::get('/pengajuan/disetujui',
+        [PengajuanController::class, 'disetujui']);
+
+        Route::get('/pengajuan/ditolak',
+        [PengajuanController::class, 'ditolak']);
+
         // Halaman Daftar Toko (DaftarToko)
         Route::get('/daftartoko', function () {
             return Inertia::render('daftartoko', [
@@ -65,8 +74,5 @@ Route::middleware(['admin.only'])
         Route::post('/update-profile', [UserController::class, 'updateProfile']);
         Route::post('/delete-profile-picture', [UserController::class, 'deleteProfilePicture']);
         Route::post('/change-password', [UserController::class, 'changePassword']);
-
-        Route::get('/admin/pengajuan/ajuan',
-        [PengajuanController::class, 'ajuan']);
         
     });

@@ -1,14 +1,15 @@
-import React from 'react';
-import { Head, usePage } from '@inertiajs/react';
-import Sidebar from '@/Components/Sidebar';
+import React from "react";
+import { Head } from "@inertiajs/react";
+import Sidebar from "@/Components/Sidebar";
+
 import PengajuanTabsAjuan from "./pengajuanTabsAjuan";
+import PengajuanTabsDisetujui from "./pengajuanTabsDisetujui";
+import PengajuanTabsDitolak from "./pengajuanTabsDitolak";
 
 export default function Pengajuan({
-    cabangFromBackend
+    cabangFromBackend,
+    activeTab,
 }) {
-
-    const { props } = usePage();
-    const user = props.user;
 
     return (
         <div className="flex min-h-screen bg-[#020b17]">
@@ -33,9 +34,29 @@ export default function Pengajuan({
 
                     </div>
 
-                    <PengajuanTabsAjuan
-                        cabangFromBackend={cabangFromBackend}
-                    />
+                    {
+                        activeTab === "ajuan" && (
+                            <PengajuanTabsAjuan
+                                cabangFromBackend={cabangFromBackend}
+                            />
+                        )
+                    }
+
+                    {
+                        activeTab === "disetujui" && (
+                            <PengajuanTabsDisetujui
+                                cabangFromBackend={cabangFromBackend}
+                            />
+                        )
+                    }
+
+                    {
+                        activeTab === "ditolak" && (
+                            <PengajuanTabsDitolak
+                                cabangFromBackend={cabangFromBackend}
+                            />
+                        )
+                    }
 
                 </div>
 

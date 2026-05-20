@@ -3,9 +3,6 @@ import { usePage } from "@inertiajs/react";
 import TabsBar from "@/Components/TabsBar";
 
 export default function PengajuanTabsAjuan({
-    Ajuan,
-    Disetujui,
-    Ditolak,
     cabangFromBackend,
 }) {
 
@@ -14,19 +11,16 @@ export default function PengajuanTabsAjuan({
     const navigationTabs = [
         {
             label: "Ajuan",
-            count: Ajuan ?? 0,
             href: "/admin/pengajuan/ajuan",
             isActive: url === "/admin/pengajuan/ajuan",
         },
         {
             label: "Disetujui",
-            count: Disetujui ?? 0,
             href: "/admin/pengajuan/disetujui",
             isActive: url === "/admin/pengajuan/disetujui",
         },
         {
             label: "Ditolak",
-            count: Ditolak ?? 0,
             href: "/admin/pengajuan/ditolak",
             isActive: url === "/admin/pengajuan/ditolak",
         },
@@ -50,7 +44,11 @@ export default function PengajuanTabsAjuan({
                             </th>
 
                             <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
-                                Alamat
+                                Nomor Telepon
+                            </th>
+
+                            <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
+                                Tanggal Pengajuan
                             </th>
 
                             <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
@@ -58,7 +56,7 @@ export default function PengajuanTabsAjuan({
                             </th>
 
                             <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
-                                Tanggal
+                                Aksi
                             </th>
 
                         </tr>
@@ -85,8 +83,16 @@ export default function PengajuanTabsAjuan({
 
                                     <td className="p-4">
 
-                                        <p className="text-slate-400 text-sm">
-                                            {cabang.alamat_lengkap}
+                                        <p className="text-slate-300 text-sm">
+                                            {cabang.no_telp_cabang}
+                                        </p>
+
+                                    </td>
+
+                                    <td className="p-4">
+
+                                        <p className="text-slate-300 text-sm">
+                                            {new Date(cabang.created_at).toLocaleDateString()}
                                         </p>
 
                                     </td>
@@ -101,9 +107,11 @@ export default function PengajuanTabsAjuan({
 
                                     <td className="p-4">
 
-                                        <p className="text-slate-300 text-sm">
-                                            {new Date(cabang.created_at).toLocaleDateString()}
-                                        </p>
+                                        <button
+                                            className="bg-orange-500 hover:bg-orange-600 text-white text-xs px-4 py-2 rounded-lg font-bold transition"
+                                        >
+                                            Detail
+                                        </button>
 
                                     </td>
 
