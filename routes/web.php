@@ -40,21 +40,23 @@ Route::middleware(['admin.only'])
             ]);
         })->name('/pengguna/user');
 
-        // Halaman Pengajuan Toko
-        Route::get('/pengajuan', function () {
-            return Inertia::render('pengajuan', [
+        Route::get('/pengajuan/ajuan', function () {
+            return Inertia::render('pengajuanTabsAjuan', [
                 'user' => session('admin'),
             ]);
-        })->name('pengajuan');
+        })->name('/pengajuan/ajuan');
 
-        Route::get('/pengajuan/ajuan',
-        [PengajuanController::class, 'ajuan']);
+        Route::get('/pengajuan/disetujui', function () {
+            return Inertia::render('pengajuanTabsDisetujui', [
+                'user' => session('admin'),
+            ]);
+        })->name('/pengajuan/disetujui');
 
-        Route::get('/pengajuan/disetujui',
-        [PengajuanController::class, 'disetujui']);
-
-        Route::get('/pengajuan/ditolak',
-        [PengajuanController::class, 'ditolak']);
+        Route::get('/pengajuan/ditolak', function () {
+            return Inertia::render('pengajuanTabsDitolak', [
+                'user' => session('admin'),
+            ]);
+        })->name('/pengajuan/ditolak');
 
         // Halaman Daftar Toko (DaftarToko)
         Route::get('/daftartoko', function () {
