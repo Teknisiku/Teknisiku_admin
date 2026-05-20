@@ -4,7 +4,7 @@ import Sidebar from "@/Components/Sidebar";
 import Modal from "@/Components/Modal";
 import SearchBar from "@/Components/SearchBar"; // Pastikan pathnya benar
 
-export default function PenggunaTabsAdmin({ usersFromBackend, Admin, Pengguna, Teknisi, Owner }) {
+export default function PenggunaTabsAdmin({ usersFromBackend, Admin, Pengguna, Teknisi, Owner, user }) {
     const { url } = usePage();
     const [showAddModal, setShowAddModal] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(null);
@@ -12,14 +12,27 @@ export default function PenggunaTabsAdmin({ usersFromBackend, Admin, Pengguna, T
 
     const rawData = usersFromBackend ?? [];
 
-    // Filter data berdasarkan SearchBar
+    // Filter data berdasarkan SearchBar dan pastikan diri sendiri selalu nomor 1
     const filteredData = useMemo(() => {
-        return rawData.filter((user) => {
-            const name = (user.nama ?? user.name ?? "").toLowerCase();
-            const email = (user.email ?? "").toLowerCase();
+        const filtered = rawData.filter((item) => {
+            const name = (item.nama ?? item.name ?? "").toLowerCase();
+            const email = (item.email ?? "").toLowerCase();
             return name.includes(searchQuery.toLowerCase()) || email.includes(searchQuery.toLowerCase());
         });
-    }, [rawData, searchQuery]);
+
+        // Validasi penentuan is_self secara dinamis untuk sorting dan proteksi hapus
+        const processed = filtered.map((item) => {
+            const isSelf = item.is_self || (user?.id && item.id === user.id) || (user?.email && item.email === user.email);
+            return { ...item, is_self: !!isSelf };
+        });
+
+        // Urutkan secara mutlak: yang sedang login ditaruh paling atas (No. 1)
+        return processed.sort((a, b) => {
+            if (a.is_self && !b.is_self) return -1;
+            if (!a.is_self && b.is_self) return 1;
+            return 0;
+        });
+    }, [rawData, searchQuery, user]);
 
     const tabs = [
         { name: "Admin",    href: "/admin/pengguna/admin",    count: Admin    ?? 0 },
@@ -128,9 +141,7 @@ export default function PenggunaTabsAdmin({ usersFromBackend, Admin, Pengguna, T
                                     filteredData.map((row, index) => (
                                         <tr
                                             key={row.id ?? index}
-                                            className={`border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors ${
-                                                row.is_self ? "bg-[#ee7711]/5" : ""
-                                            }`}
+                                            className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors"
                                         >
                                             {/* NOMOR INCREMENT */}
                                             <td className="p-4 text-center text-slate-500 text-xs font-bold">
@@ -151,13 +162,9 @@ export default function PenggunaTabsAdmin({ usersFromBackend, Admin, Pengguna, T
                                                     </div>
                                                 )}
                                                 <div>
+                                                    {/* Badge "Kamu" sudah dihapus dari sini */}
                                                     <p className="text-white font-bold text-sm tracking-wide flex items-center gap-2">
                                                         {row.nama ?? row.name}
-                                                        {row.is_self && (
-                                                            <span className="text-[9px] font-black uppercase tracking-widest text-[#ee7711] border border-[#ee7711]/30 bg-[#ee7711]/10 px-1.5 py-0.5 rounded-full">
-                                                                Kamu
-                                                            </span>
-                                                        )}
                                                     </p>
                                                     <p className="text-slate-500 text-xs mt-0.5">
                                                         {row.email}
@@ -165,12 +172,14 @@ export default function PenggunaTabsAdmin({ usersFromBackend, Admin, Pengguna, T
                                                 </div>
                                             </td>
 
+                                            {/* Role badge */}
                                             <td className="p-4 text-center">
                                                 <span className="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-red-500/10 text-[#ff4d4d] border border-red-500/20">
                                                     {row.role ?? "ADMIN"}
                                                 </span>
                                             </td>
 
+                                            {/* Verifikasi status */}
                                             <td className="p-4 text-center">
                                                 <div className={`flex items-center justify-center gap-2 ${row.verified || row.is_verified ? "text-[#00e676]" : "text-yellow-400"}`}>
                                                     <div className={`w-1.5 h-1.5 rounded-full ${row.verified || row.is_verified ? "bg-[#00e676] shadow-[0_0_8px_rgba(0,230,118,0.6)]" : "bg-yellow-400"}`}></div>
@@ -180,6 +189,7 @@ export default function PenggunaTabsAdmin({ usersFromBackend, Admin, Pengguna, T
                                                 </div>
                                             </td>
 
+                                            {/* Tombol aksi hapus (tetap disembunyikan secara aman untuk akun sendiri) */}
                                             <td className="p-4 text-right pr-8">
                                                 {!row.is_self && (
                                                     <button
