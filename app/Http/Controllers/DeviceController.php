@@ -54,10 +54,16 @@ class DeviceController extends Controller
      */
     public function allDevices()
     {
-        $token    = session('access_token');
-        $response = Http::withToken($token)->get("{$this->gatewayUrl}/all");
-
-        return response()->json($response->json(), $response->status());
+        $token = session('access_token');
+        
+        try {
+            $response = Http::withToken($token)->get("{$this->gatewayUrl}/all");
+            return response()->json($response->json(), $response->status());
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Gateway tidak merespon. Gagal mengambil semua data perangkat.'
+            ], 503);
+        }
     }
 
     /**
@@ -77,7 +83,6 @@ class DeviceController extends Controller
 
         try {
             // Menembak Express Gateway (Contoh: http://localhost:3000/api/perangkat/user/UUID-USER)
-            // Catatan: Pastikan di Express route Anda, rute ini sudah sesuai untuk mengambil tabel 'perangkat' berdasarkan id_user
             $response = Http::withToken($token)
                             ->timeout(10) // Mencegah loading terlalu lama jika gateway mati
                             ->get("{$this->gatewayUrl}/user/{$userId}");
@@ -101,7 +106,6 @@ class DeviceController extends Controller
             $raw = $response->json();
             
             // PENGAMAN 3: Ekstraksi data secara berlapis agar adaptif dengan format json Express
-            // Mencakup format { data: [...] } atau langsung berupa array [...]
             if (isset($raw['data'])) {
                 $devices = $raw['data'];
             } elseif (isset($raw['perangkat'])) {
@@ -110,8 +114,8 @@ class DeviceController extends Controller
                 $devices = $raw;
             }
 
-            // Validasi akhir untuk memastikan data yang dikirim ke React mutlak berbentuk Array
-            if (!is_array($devices)) {
+            // Validasi filter tambahan: Jika Express mengirim respon sukses namun berformat object error atau bukan list array
+            if (!is_array($devices) || (isset($devices['status']) && $devices['status'] === 'error')) {
                 $devices = [];
             }
 
@@ -156,15 +160,21 @@ class DeviceController extends Controller
 
         $token = session('access_token') ?? $request->bearerToken();
 
-        $response = Http::withToken($token)
-            ->attach(
-                'foto_perangkat',
-                file_get_contents($request->file('foto_perangkat')),
-                $request->file('foto_perangkat')->getClientOriginalName()
-            )
-            ->post($this->gatewayUrl, $request->except('foto_perangkat'));
+        try {
+            $response = Http::withToken($token)
+                ->attach(
+                    'foto_perangkat',
+                    file_get_contents($request->file('foto_perangkat')),
+                    $request->file('foto_perangkat')->getClientOriginalName()
+                )
+                ->post($this->gatewayUrl, $request->except('foto_perangkat'));
 
-        return response()->json($response->json(), $response->status());
+            return response()->json($response->json(), $response->status());
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Gagal terhubung ke Gateway untuk menambah perangkat.'
+            ], 503);
+        }
     }
 
     /**
@@ -179,26 +189,33 @@ class DeviceController extends Controller
             'merk'          => 'required|string',
             'model'         => 'required|string',
             'serial_number' => 'required|string',
-            'foto_perangkat'=> 'nullable|image|mimes:jpeg,png,jpg|max:2048', // Diubah ke nullable jika foto tidak diganti
+            'foto_perangkat'=> 'nullable|image|mimes:jpeg,png,jpg|max:2048',
         ]);
 
         $token = session('access_token') ?? $request->bearerToken();
-        $api   = Http::asMultipart()->withToken($token);
+        
+        try {
+            $api = Http::asMultipart()->withToken($token);
 
-        if ($request->hasFile('foto_perangkat')) {
-            $api->attach(
-                'foto_perangkat',
-                file_get_contents($request->file('foto_perangkat')),
-                $request->file('foto_perangkat')->getClientOriginalName()
-            );
+            if ($request->hasFile('foto_perangkat')) {
+                $api->attach(
+                    'foto_perangkat',
+                    file_get_contents($request->file('foto_perangkat')),
+                    $request->file('foto_perangkat')->getClientOriginalName()
+                );
+            }
+
+            $response = $api->post("{$this->gatewayUrl}/{$id}", array_merge(
+                $request->except(['foto_perangkat', '_method']),
+                ['_method' => 'PATCH']
+            ));
+
+            return response()->json($response->json(), $response->status());
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Gagal terhubung ke Gateway untuk memperbarui perangkat.'
+            ], 503);
         }
-
-        $response = $api->post("{$this->gatewayUrl}/{$id}", array_merge(
-            $request->except(['foto_perangkat', '_method']),
-            ['_method' => 'PATCH']
-        ));
-
-        return response()->json($response->json(), $response->status());
     }
 
     /**
@@ -207,9 +224,15 @@ class DeviceController extends Controller
      */
     public function destroy($id)
     {
-        $token    = session('access_token');
-        $response = Http::withToken($token)->delete("{$this->gatewayUrl}/{$id}");
-
-        return response()->json($response->json(), $response->status());
+        $token = session('access_token');
+        
+        try {
+            $response = Http::withToken($token)->delete("{$this->gatewayUrl}/{$id}");
+            return response()->json($response->json(), $response->status());
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Gagal terhubung ke Gateway untuk menghapus perangkat.'
+            ], 503);
+        }
     }
 }
