@@ -1,131 +1,232 @@
 import React from "react";
-import { usePage } from "@inertiajs/react";
-import TabsBar from "@/Components/TabsBar";
+import { Link, usePage } from "@inertiajs/react";
+import Sidebar from "@/Components/Sidebar";
 
 export default function PengajuanTabsAjuan({
-    cabangFromBackend,
+    cabangFromBackend = [],
+    Ajuan,
+    Disetujui,
+    Ditolak,
 }) {
 
     const { url } = usePage();
 
-    const navigationTabs = [
+    const tabs = [
         {
-            label: "Ajuan",
+            name: "Ajuan",
             href: "/admin/pengajuan/ajuan",
-            isActive: url === "/admin/pengajuan/ajuan",
+            count: Ajuan ?? 0,
         },
         {
-            label: "Disetujui",
+            name: "Disetujui",
             href: "/admin/pengajuan/disetujui",
-            isActive: url === "/admin/pengajuan/disetujui",
+            count: Disetujui ?? 0,
         },
         {
-            label: "Ditolak",
+            name: "Ditolak",
             href: "/admin/pengajuan/ditolak",
-            isActive: url === "/admin/pengajuan/ditolak",
+            count: Ditolak ?? 0,
         },
     ];
 
     return (
-        <>
+        <div className="flex bg-[#020b17] min-h-screen font-sans">
 
-            <TabsBar tabs={navigationTabs} />
+            <Sidebar />
 
-            <div className="bg-[#031225] border border-slate-800 rounded-2xl overflow-hidden shadow-xl mt-6">
+            <main className="flex-1 p-8 overflow-y-auto flex flex-col justify-between">
 
-                <table className="w-full text-left border-collapse">
+                <div>
 
-                    <thead>
+                    {/* HEADER */}
+                    <div className="mb-8">
 
-                        <tr className="bg-slate-800/30">
+                        <h2 className="text-white text-2xl font-black tracking-tight">
+                            Pengajuan Toko
+                        </h2>
 
-                            <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
-                                Nama Cabang
-                            </th>
+                        <p className="text-slate-400 text-xs mt-1">
+                            Kelola dan verifikasi pengajuan toko baru di platform TeknisiKu.
+                        </p>
 
-                            <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
-                                Nomor Telepon
-                            </th>
+                    </div>
 
-                            <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
-                                Tanggal Pengajuan
-                            </th>
+                    {/* TABS */}
+                    <div className="flex gap-6 border-b border-slate-800 mb-6">
 
-                            <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
-                                Status
-                            </th>
+                        {tabs.map((tab, index) => {
 
-                            <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
-                                Aksi
-                            </th>
+                            const isActive = url === tab.href;
 
-                        </tr>
-
-                    </thead>
-
-                    <tbody>
-
-                        {
-                            cabangFromBackend?.map((cabang) => (
-
-                                <tr
-                                    key={cabang.id_cabang}
-                                    className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors"
+                            return (
+                                <Link
+                                    key={index}
+                                    href={tab.href}
+                                    className={`pb-3 flex items-center gap-2 text-sm font-bold transition-all duration-200 border-b-2 -mb-[2px] ${
+                                        isActive
+                                            ? "text-[#ee7711] border-[#ee7711]"
+                                            : "text-slate-400 border-transparent hover:text-white"
+                                    }`}
                                 >
 
-                                    <td className="p-4">
+                                    {tab.name}
 
-                                        <p className="text-white font-bold text-sm">
-                                            {cabang.nama_cabang}
-                                        </p>
+                                    <span
+                                        className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+                                            isActive
+                                                ? "bg-white text-black"
+                                                : "bg-slate-800 text-slate-300"
+                                        }`}
+                                    >
+                                        {tab.count}
+                                    </span>
 
-                                    </td>
+                                </Link>
+                            );
+                        })}
 
-                                    <td className="p-4">
+                    </div>
 
-                                        <p className="text-slate-300 text-sm">
-                                            {cabang.no_telp_cabang}
-                                        </p>
+                    {/* TABLE */}
+                    <div className="bg-[#031225] border border-slate-800 rounded-xl overflow-hidden shadow-2xl">
 
-                                    </td>
+                        <table className="w-full text-left border-collapse">
 
-                                    <td className="p-4">
+                            <thead>
 
-                                        <p className="text-slate-300 text-sm">
-                                            {new Date(cabang.created_at).toLocaleDateString()}
-                                        </p>
+                                <tr className="bg-[#041833]/50">
 
-                                    </td>
+                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50 text-center w-16">
+                                        NO
+                                    </th>
 
-                                    <td className="p-4">
+                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50">
+                                        NAMA CABANG
+                                    </th>
 
-                                        <span className="text-yellow-500 text-xs font-bold uppercase">
-                                            {cabang.status_approval}
-                                        </span>
+                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50">
+                                        NOMOR TELEPON
+                                    </th>
 
-                                    </td>
+                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50">
+                                        TANGGAL PENGAJUAN
+                                    </th>
 
-                                    <td className="p-4">
+                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50 text-center">
+                                        STATUS
+                                    </th>
 
-                                        <button
-                                            className="bg-orange-500 hover:bg-orange-600 text-white text-xs px-4 py-2 rounded-lg font-bold transition"
-                                        >
-                                            Detail
-                                        </button>
-
-                                    </td>
+                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50 text-right pr-8">
+                                        AKSI
+                                    </th>
 
                                 </tr>
 
-                            ))
-                        }
+                            </thead>
 
-                    </tbody>
+                            <tbody>
 
-                </table>
+                                {cabangFromBackend.length === 0 ? (
 
-            </div>
+                                    <tr>
 
-        </>
+                                        <td
+                                            colSpan={6}
+                                            className="p-8 text-center text-slate-500 text-sm"
+                                        >
+                                            Belum ada pengajuan toko.
+                                        </td>
+
+                                    </tr>
+
+                                ) : (
+
+                                    cabangFromBackend.map((cabang, index) => (
+
+                                        <tr
+                                            key={cabang.id_cabang ?? index}
+                                            className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors"
+                                        >
+
+                                            {/* NO */}
+                                            <td className="p-4 text-center text-slate-500 text-xs font-bold">
+                                                {index + 1}
+                                            </td>
+
+                                            {/* NAMA CABANG */}
+                                            <td className="p-4">
+
+                                                <p className="text-white font-bold text-sm tracking-wide">
+                                                    {cabang.nama_cabang}
+                                                </p>
+
+                                            </td>
+
+                                            {/* NO TELP */}
+                                            <td className="p-4">
+
+                                                <p className="text-slate-300 text-sm">
+                                                    {cabang.no_telp_cabang}
+                                                </p>
+
+                                            </td>
+
+                                            {/* TANGGAL */}
+                                            <td className="p-4">
+
+                                                <p className="text-slate-400 text-sm">
+                                                    {new Date(
+                                                        cabang.created_at
+                                                    ).toLocaleDateString()}
+                                                </p>
+
+                                            </td>
+
+                                            {/* STATUS */}
+                                            <td className="p-4 text-center">
+
+                                                <span className="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-yellow-500/10 text-yellow-400 border border-yellow-500/20">
+                                                    {cabang.status_approval}
+                                                </span>
+
+                                            </td>
+
+                                            {/* AKSI */}
+                                            <td className="p-4 text-right pr-8">
+
+                                                <button
+                                                    className="bg-[#ee7711] hover:bg-orange-600 transition-colors text-white text-[11px] font-black py-2 px-4 rounded-lg uppercase tracking-widest shadow-lg shadow-orange-600/20"
+                                                >
+                                                    Detail
+                                                </button>
+
+                                            </td>
+
+                                        </tr>
+
+                                    ))
+
+                                )}
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+
+                {/* FOOTER */}
+                <div className="mt-12 text-center pb-4">
+
+                    <p className="text-slate-600 text-[10px] font-bold uppercase tracking-widest">
+                        © 2026 TEKNISIKU - ALL RIGHTS RESERVED
+                    </p>
+
+                </div>
+
+            </main>
+
+        </div>
     );
 }
