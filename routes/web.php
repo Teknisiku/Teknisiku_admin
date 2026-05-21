@@ -41,11 +41,7 @@ Route::middleware(['admin.only'])
         })->name('/pengguna/user');
 
         // Halaman Pengajuan Toko
-        Route::get('/pengajuan', function () {
-            return Inertia::render('pengajuan', [
-                'user' => session('admin'),
-            ]);
-        })->name('pengajuan');
+        Route::get('/pengajuan', [PengajuanController::class, 'ajuan'])->name('pengajuan');
 
         // Halaman Daftar Toko (DaftarToko)
         Route::get('/daftartoko', function () {
@@ -66,7 +62,4 @@ Route::middleware(['admin.only'])
         Route::post('/delete-profile-picture', [UserController::class, 'deleteProfilePicture']);
         Route::post('/change-password', [UserController::class, 'changePassword']);
 
-        Route::get('/admin/pengajuan/ajuan',
-        [PengajuanController::class, 'ajuan']);
-        
     });
