@@ -9,6 +9,7 @@ import Button from "@/Components/Button";
 import Modal from "@/Components/Modal";
 import Warning from "@/Components/Warning";
 import DataNotFound from "@/Components/DataNotFound";
+import Pagination from "@/Components/Pagination";
 import Copyright from "@/Components/Copyright";
 
 export default function PengajuanTabsAjuan({
@@ -22,6 +23,10 @@ export default function PengajuanTabsAjuan({
 
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedCabang, setSelectedCabang] = useState(null);
+
+    const [currentPage, setCurrentPage] = useState(1);
+
+    const itemsPerPage = 5;
 
     const navigationTabs = [
         {
@@ -44,7 +49,6 @@ export default function PengajuanTabsAjuan({
         },
     ];
 
-    // FILTER SEARCH
     const filteredData =
         cabangFromBackend?.filter(
             (cabang) =>
@@ -56,6 +60,36 @@ export default function PengajuanTabsAjuan({
                     ?.toLowerCase()
                     .includes(searchTerm.toLowerCase())
         ) || [];
+
+    const totalPages = Math.ceil(filteredData.length / itemsPerPage);
+
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+
+    const currentData = filteredData.slice(startIndex, endIndex);
+
+    const paginationLinks = [
+        {
+            url: currentPage > 1 ? "#" : null,
+            label: "&laquo; Previous",
+            active: false,
+            page: currentPage - 1,
+        },
+
+        ...Array.from({ length: totalPages }, (_, index) => ({
+            url: "#",
+            label: (index + 1).toString(),
+            active: currentPage === index + 1,
+            page: index + 1,
+        })),
+
+        {
+            url: currentPage < totalPages ? "#" : null,
+            label: "Next &raquo;",
+            active: false,
+            page: currentPage + 1,
+        },
+    ];
 
     return (
         <div className="flex min-h-screen bg-[#020b17]">
@@ -95,7 +129,10 @@ export default function PengajuanTabsAjuan({
 
                             <SearchBar
                                 value={searchTerm}
-                                onChange={setSearchTerm}
+                                onChange={(value) => {
+                                    setSearchTerm(value);
+                                    setCurrentPage(1);
+                                }}
                                 placeholder="Cari cabang..."
                             />
 
@@ -141,9 +178,9 @@ export default function PengajuanTabsAjuan({
 
                             <tbody>
 
-                                {filteredData.length > 0 ? (
+                                {currentData.length > 0 ? (
 
-                                    filteredData.map((cabang) => (
+                                    currentData.map((cabang) => (
 
                                         <tr
                                             key={cabang.id_cabang}
@@ -230,6 +267,33 @@ export default function PengajuanTabsAjuan({
                             </tbody>
 
                         </table>
+
+                        {/* PAGINATION */}
+                        <div className="p-4 border-t border-slate-800">
+
+                            <div className="flex items-center justify-center gap-2">
+
+                                {paginationLinks.map((link, index) => (
+
+                                    <button
+                                        key={index}
+                                        disabled={!link.url}
+                                        onClick={() => setCurrentPage(link.page)}
+                                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                                            link.active
+                                                ? "bg-[#ee7711] text-white"
+                                                : "bg-slate-900/50 border border-slate-800 text-slate-400 hover:bg-slate-800 hover:text-white"
+                                        } disabled:opacity-40`}
+                                        dangerouslySetInnerHTML={{
+                                            __html: link.label,
+                                        }}
+                                    />
+
+                                ))}
+
+                            </div>
+
+                        </div>
 
                     </div>
 
