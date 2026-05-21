@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { Link, usePage, router } from "@inertiajs/react";
 import Sidebar from "@/Components/Sidebar";
 import Warning from "@/Components/Warning";
@@ -15,11 +15,16 @@ export default function PenggunaTabsTeknisi({
 
     const displayData = usersFromBackend ?? [];
 
-    const filtered = displayData.filter((row) => {
-        const nama  = (row.nama ?? row.name ?? "").toLowerCase();
-        const email = (row.email ?? "").toLowerCase();
-        return nama.includes(search.toLowerCase()) || email.includes(search.toLowerCase());
-    });
+    const filtered = useMemo(() => {
+        return displayData.filter((row) => {
+            const nama  = (row.nama ?? "").toLowerCase();
+            const email = (row.email ?? "").toLowerCase();
+            return (
+                nama.includes(search.toLowerCase()) ||
+                email.includes(search.toLowerCase())
+            );
+        });
+    }, [displayData, search]);
 
     const tabs = [
         { name: "Admin",    href: "/admin/pengguna/admin",   count: Admin    ?? 0 },
@@ -28,8 +33,17 @@ export default function PenggunaTabsTeknisi({
         { name: "Owner",    href: "/admin/pengguna/owner",   count: Owner    ?? 0 },
     ];
 
-    const handleDetail = (teknisiId) => {
-        router.visit(`/admin/pengguna/teknisi/${teknisiId}/detail`);
+    const handleDetail = (row) => {
+        // id_user adalah field yang benar sesuai Scramble
+        const targetId = row.id_user ?? row.id ?? row.user_id;
+
+        if (!targetId) {
+            console.error("Gagal mendeteksi ID teknisi:", row);
+            alert("Gagal memproses: ID Teknisi tidak ditemukan.");
+            return;
+        }
+
+        router.visit(`/admin/pengguna/teknisi/${targetId}/detail`);
     };
 
     return (
@@ -101,7 +115,7 @@ export default function PenggunaTabsTeknisi({
                         <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="bg-[#041833]/50">
-                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50 w-12">
+                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50 w-12 text-center">
                                         NO
                                     </th>
                                     <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50">
@@ -114,9 +128,6 @@ export default function PenggunaTabsTeknisi({
                                         CABANG & OWNER
                                     </th>
                                     <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50 text-center">
-                                        DOKUMEN
-                                    </th>
-                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50 text-center">
                                         VERIFIKASI
                                     </th>
                                     <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50 text-right pr-8">
@@ -127,124 +138,108 @@ export default function PenggunaTabsTeknisi({
                             <tbody>
                                 {filtered.length === 0 ? (
                                     <tr>
-                                        <td colSpan={7} className="p-8 text-center text-slate-500 text-sm">
-                                            {search ? "Tidak ada teknisi yang cocok." : "Tidak ada data teknisi."}
+                                        <td colSpan={6} className="p-8 text-center text-slate-500 text-sm">
+                                            {search
+                                                ? "Tidak ada teknisi yang cocok."
+                                                : "Tidak ada data teknisi."}
                                         </td>
                                     </tr>
                                 ) : (
-                                    filtered.map((row, index) => (
-                                        <tr
-                                            key={row.id ?? index}
-                                            className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors"
-                                        >
-                                            {/* No */}
-                                            <td className="p-4 text-slate-500 text-xs font-bold text-center">
-                                                {index + 1}
-                                            </td>
+                                    filtered.map((row, index) => {
+                                        const rowKey = row.id_user ?? row.id ?? `row-${index}`;
+                                        return (
+                                            <tr
+                                                key={rowKey}
+                                                className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors"
+                                            >
+                                                {/* No */}
+                                                <td className="p-4 text-slate-500 text-xs font-bold text-center">
+                                                    {index + 1}
+                                                </td>
 
-                                            {/* Nama & Email */}
-                                            <td className="p-4">
-                                                <div className="flex items-center gap-4">
-                                                    <div className="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center text-sm text-white font-bold shadow-inner shrink-0">
-                                                        {(row.nama ?? row.name ?? "?").charAt(0).toUpperCase()}
-                                                    </div>
-                                                    <div>
-                                                        <p className="text-white font-bold text-sm tracking-wide">
-                                                            {row.nama ?? row.name}
-                                                        </p>
-                                                        <p className="text-slate-500 text-xs mt-0.5">
-                                                            {row.email}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </td>
-
-                                            {/* Role */}
-                                            <td className="p-4 text-center">
-                                                <span className="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-orange-500/10 text-orange-400 border border-orange-500/20">
-                                                    {row.role ?? "TEKNISI"}
-                                                </span>
-                                            </td>
-
-                                            {/* Cabang & Owner */}
-                                            <td className="p-4 text-center">
-                                                {row.cabang_nama || row.owner_nama ? (
-                                                    <div className="space-y-1">
-                                                        {row.cabang_nama && (
-                                                            <p className="text-white text-xs font-bold">
-                                                                {row.cabang_nama}
-                                                            </p>
+                                                {/* Nama & Email */}
+                                                <td className="p-4">
+                                                    <div className="flex items-center gap-4">
+                                                        {/* gambar_profile sesuai field Scramble */}
+                                                        {row.gambar_profile ? (
+                                                            <img
+                                                                src={row.gambar_profile}
+                                                                alt={row.nama}
+                                                                className="w-9 h-9 rounded-full object-cover border border-slate-700 shadow-md shrink-0"
+                                                            />
+                                                        ) : (
+                                                            <div className="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center text-sm text-white font-bold shadow-inner border border-slate-600 shrink-0">
+                                                                {(row.nama ?? "?").charAt(0).toUpperCase()}
+                                                            </div>
                                                         )}
-                                                        {row.owner_nama && (
-                                                            <p className="text-slate-500 text-[10px]">
-                                                                Owner: {row.owner_nama}
+                                                        <div>
+                                                            <p className="text-white font-bold text-sm tracking-wide">
+                                                                {row.nama}
                                                             </p>
-                                                        )}
+                                                            <p className="text-slate-500 text-xs mt-0.5">
+                                                                {row.email}
+                                                            </p>
+                                                        </div>
                                                     </div>
-                                                ) : (
-                                                    <span className="text-slate-600 text-xs">—</span>
-                                                )}
-                                            </td>
+                                                </td>
 
-                                            {/* Dokumen */}
-                                            <td className="p-4 text-center">
-                                                <div className="flex items-center justify-center gap-2">
-                                                    {/* Ijazah */}
-                                                    <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full border ${
-                                                        row.ijazah
-                                                            ? "bg-blue-500/10 text-blue-400 border-blue-500/20"
-                                                            : "bg-slate-800 text-slate-600 border-slate-700"
-                                                    }`}>
-                                                        Ijazah
+                                                {/* Role */}
+                                                <td className="p-4 text-center">
+                                                    <span className="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-orange-500/10 text-orange-400 border border-orange-500/20">
+                                                        {row.role ?? "TEKNISI"}
                                                     </span>
-                                                    {/* Sertifikat */}
-                                                    <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full border ${
-                                                        row.sertifikat
-                                                            ? "bg-purple-500/10 text-purple-400 border-purple-500/20"
-                                                            : "bg-slate-800 text-slate-600 border-slate-700"
-                                                    }`}>
-                                                        Sertifikat
-                                                    </span>
-                                                    {/* KTP */}
-                                                    <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full border ${
-                                                        row.ktp
-                                                            ? "bg-green-500/10 text-green-400 border-green-500/20"
-                                                            : "bg-slate-800 text-slate-600 border-slate-700"
-                                                    }`}>
-                                                        KTP
-                                                    </span>
-                                                </div>
-                                            </td>
+                                                </td>
 
-                                            {/* Verifikasi */}
-                                            <td className="p-4 text-center">
-                                                <div className={`flex items-center justify-center gap-2 ${
-                                                    row.verified || row.is_verified
-                                                        ? "text-[#00e676]"
-                                                        : "text-yellow-400"
-                                                }`}>
-                                                    <div className={`w-1.5 h-1.5 rounded-full ${
-                                                        row.verified || row.is_verified
-                                                            ? "bg-[#00e676] shadow-[0_0_8px_rgba(0,230,118,0.6)]"
-                                                            : "bg-yellow-400"
-                                                    }`}></div>
-                                                    <span className="text-[10px] font-black uppercase tracking-widest">
-                                                        {row.verified || row.is_verified ? "VERIFIED" : "PENDING"}
-                                                    </span>
-                                                </div>
-                                            </td>
+                                                {/* Cabang & Owner */}
+                                                <td className="p-4 text-center">
+                                                    {row.nama_cabang || row.owner_nama ? (
+                                                        <div className="space-y-1">
+                                                            {row.nama_cabang && (
+                                                                <p className="text-white text-xs font-bold">
+                                                                    {row.nama_cabang}
+                                                                </p>
+                                                            )}
+                                                            {row.owner_nama && (
+                                                                <p className="text-slate-500 text-[10px]">
+                                                                    Owner: {row.owner_nama}
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                    ) : (
+                                                        <span className="text-slate-600 text-xs">—</span>
+                                                    )}
+                                                </td>
 
-                                            {/* Aksi */}
-                                            <td className="p-4 text-right pr-8">
-                                                <button
-                                                    onClick={() => handleDetail(row.id)}
-                                                    className="text-[#ee7711] hover:text-orange-300 text-[11px] font-black transition-colors uppercase tracking-widest"
-                                                >
-                                                    DETAIL
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    ))
+                                                {/* Verifikasi — is_verified sesuai Scramble */}
+                                                <td className="p-4 text-center">
+                                                    <div className={`flex items-center justify-center gap-2 ${
+                                                        row.is_verified
+                                                            ? "text-[#00e676]"
+                                                            : "text-yellow-400"
+                                                    }`}>
+                                                        <div className={`w-1.5 h-1.5 rounded-full ${
+                                                            row.is_verified
+                                                                ? "bg-[#00e676] shadow-[0_0_8px_rgba(0,230,118,0.6)]"
+                                                                : "bg-yellow-400"
+                                                        }`}></div>
+                                                        <span className="text-[10px] font-black uppercase tracking-widest">
+                                                            {row.is_verified ? "VERIFIED" : "PENDING"}
+                                                        </span>
+                                                    </div>
+                                                </td>
+
+                                                {/* Aksi */}
+                                                <td className="p-4 text-right pr-8">
+                                                    <button
+                                                        onClick={() => handleDetail(row)}
+                                                        className="text-[#ee7711] hover:text-orange-300 text-[11px] font-black transition-colors uppercase tracking-widest"
+                                                    >
+                                                        DETAIL
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
                                 )}
                             </tbody>
                         </table>
