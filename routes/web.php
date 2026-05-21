@@ -58,8 +58,8 @@ Route::middleware(['admin.only'])
             ]);
         })->name('/pengajuan/ditolak');
 
-        Route::get('/pengajuan/ajuan',
-        [PengajuanController::class, 'ajuan']);
+        Route::get('/pengajuan/ajuan', [PengajuanController::class, 'ajuan'])
+            ->name('pengajuan.ajuan');
 
         // Halaman Daftar Toko (DaftarToko)
         Route::get('/daftartoko', function () {

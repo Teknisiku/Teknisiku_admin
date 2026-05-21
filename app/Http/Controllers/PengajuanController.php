@@ -10,10 +10,15 @@ class PengajuanController extends Controller
     public function ajuan()
     {
         $response = Http::get(
-            'http://localhost:3000/api/cabang/pengajuan/ajuan'
+            'http://localhost:3000/api/cabang'
         );
 
-        $cabang = $response->json() ?? [];
+        $allCabang = $response->json() ?? [];
+
+        $cabang = collect($allCabang)
+            ->where('status_approval', 'pending')
+            ->values()
+            ->toArray();
 
         return Inertia::render('pengajuanTabsAjuan', [
             'cabangFromBackend' => $cabang,
