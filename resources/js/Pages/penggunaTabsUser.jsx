@@ -35,8 +35,17 @@ export default function PenggunaTabsUser({
         { name: "Owner",    href: "/admin/pengguna/owner",    count: Owner    ?? 0 },
     ];
 
-    const handleLihatPerangkat = (userId) => {
-        router.visit(`/admin/pengguna/user/${userId}/perangkat`);
+    // Fungsi handle yang fleksibel mendeteksi segala jenis penamaan ID dari Supabase
+    const handleLihatPerangkat = (row) => {
+        const targetId = row.id_user ?? row.id ?? row.user_id ?? row.uid;
+        
+        if (!targetId) {
+            console.error("Gagal mendeteksi User ID pada data:", row);
+            alert("Gagal memproses data: ID Pengguna tidak ditemukan.");
+            return;
+        }
+
+        router.visit(`/admin/pengguna/user/${targetId}/perangkat`);
     };
 
     return (
@@ -132,74 +141,79 @@ export default function PenggunaTabsUser({
                                         </td>
                                     </tr>
                                 ) : (
-                                    filteredData.map((row, index) => (
-                                        <tr
-                                            key={row.id ?? index}
-                                            className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors"
-                                        >
-                                            {/* Kolom NO Inkrement */}
-                                            <td className="p-4 text-center text-slate-500 text-xs font-bold">
-                                                {index + 1}
-                                            </td>
+                                    filteredData.map((row, index) => {
+                                        // Key react unik menggunakan fallback berlapis
+                                        const rowKey = row.id_user ?? row.id ?? `user-row-${index}`;
 
-                                            {/* Nama & Email + Gambar Profile */}
-                                            <td className="p-4 flex items-center gap-4">
-                                                {row.foto_profil || row.profile_photo_url ? (
-                                                    <img
-                                                        src={row.foto_profil ?? row.profile_photo_url}
-                                                        alt="profile"
-                                                        className="w-9 h-9 rounded-full object-cover border border-slate-700 shadow-md"
-                                                    />
-                                                ) : (
-                                                    <div className="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center text-sm text-white font-bold shadow-inner border border-slate-600">
-                                                        {(row.nama ?? row.name ?? "?")
-                                                            .charAt(0)
-                                                            .toUpperCase()}
+                                        return (
+                                            <tr
+                                                key={rowKey}
+                                                className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors"
+                                            >
+                                                {/* Kolom NO Inkrement */}
+                                                <td className="p-4 text-center text-slate-500 text-xs font-bold">
+                                                    {index + 1}
+                                                </td>
+
+                                                {/* Nama & Email + Gambar Profile */}
+                                                <td className="p-4 flex items-center gap-4">
+                                                    {row.foto_profil || row.profile_photo_url ? (
+                                                        <img
+                                                            src={row.foto_profil ?? row.profile_photo_url}
+                                                            alt="profile"
+                                                            className="w-9 h-9 rounded-full object-cover border border-slate-700 shadow-md"
+                                                        />
+                                                    ) : (
+                                                        <div className="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center text-sm text-white font-bold shadow-inner border border-slate-600">
+                                                            {(row.nama ?? row.name ?? "?")
+                                                                .charAt(0)
+                                                                .toUpperCase()}
+                                                        </div>
+                                                    )}
+                                                    <div>
+                                                        <p className="text-white font-bold text-sm tracking-wide">
+                                                            {row.nama ?? row.name}
+                                                        </p>
+                                                        <p className="text-slate-500 text-xs mt-0.5">
+                                                            {row.email}
+                                                        </p>
                                                     </div>
-                                                )}
-                                                <div>
-                                                    <p className="text-white font-bold text-sm tracking-wide">
-                                                        {row.nama ?? row.name}
-                                                    </p>
-                                                    <p className="text-slate-500 text-xs mt-0.5">
-                                                        {row.email}
-                                                    </p>
-                                                </div>
-                                            </td>
+                                                </td>
 
-                                            <td className="p-4 text-center">
-                                                <span className="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-green-500/10 text-green-400 border border-green-500/20">
-                                                    {row.role ?? row.role_name ?? "USER"}
-                                                </span>
-                                            </td>
-
-                                            <td className="p-4 text-center">
-                                                <div className={`flex items-center justify-center gap-2 ${
-                                                    row.verified || row.is_verified
-                                                        ? "text-[#00e676]"
-                                                        : "text-yellow-400"
-                                                }`}>
-                                                    <div className={`w-1.5 h-1.5 rounded-full ${
-                                                        row.verified || row.is_verified
-                                                            ? "bg-[#00e676] shadow-[0_0_8px_rgba(0,230,118,0.6)]"
-                                                            : "bg-yellow-400"
-                                                    }`}></div>
-                                                    <span className="text-[10px] font-black uppercase tracking-widest">
-                                                        {row.verified || row.is_verified ? "VERIFIED" : "PENDING"}
+                                                <td className="p-4 text-center">
+                                                    <span className="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-green-500/10 text-green-400 border border-green-500/20">
+                                                        {row.role ?? row.role_name ?? "USER"}
                                                     </span>
-                                                </div>
-                                            </td>
+                                                </td>
 
-                                            <td className="p-4 text-right pr-8">
-                                                <button
-                                                    onClick={() => handleLihatPerangkat(row.id)}
-                                                    className="text-[#ee7711] hover:text-orange-300 text-[11px] font-black transition-colors uppercase tracking-widest"
-                                                >
-                                                    LIHAT PERANGKAT
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    ))
+                                                <td className="p-4 text-center">
+                                                    <div className={`flex items-center justify-center gap-2 ${
+                                                        row.verified || row.is_verified
+                                                            ? "text-[#00e676]"
+                                                            : "text-yellow-400"
+                                                    }`}>
+                                                        <div className={`w-1.5 h-1.5 rounded-full ${
+                                                            row.verified || row.is_verified
+                                                                ? "bg-[#00e676] shadow-[0_0_8px_rgba(0,230,118,0.6)]"
+                                                                : "bg-yellow-400"
+                                                        }`}></div>
+                                                        <span className="text-[10px] font-black uppercase tracking-widest">
+                                                            {row.verified || row.is_verified ? "VERIFIED" : "PENDING"}
+                                                        </span>
+                                                    </div>
+                                                </td>
+
+                                                <td className="p-4 text-right pr-8">
+                                                    <button
+                                                        onClick={() => handleLihatPerangkat(row)}
+                                                        className="text-[#ee7711] hover:text-orange-300 text-[11px] font-black transition-colors uppercase tracking-widest"
+                                                    >
+                                                        LIHAT PERANGKAT
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
                                 )}
                             </tbody>
                         </table>

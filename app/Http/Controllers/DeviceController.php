@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
 /**
@@ -16,6 +17,7 @@ class DeviceController extends Controller
 
     public function __construct()
     {
+        // Pastikan URL Gateway mengarah ke microservice Express Anda
         $this->gatewayUrl = rtrim(env('GATEWAY_URL', 'http://localhost:3000/api/perangkat'), '/');
     }
 
@@ -68,34 +70,52 @@ class DeviceController extends Controller
     {
         $token = session('access_token');
 
-        try {
-            $response = Http::withToken($token)
-                ->get("{$this->gatewayUrl}/user/{$userId}");
+        // PENGAMAN 1: Jika token kosong di session, coba ambil dari Bearer Token Request
+        if (!$token) {
+            $token = request()->bearerToken();
+        }
 
+        try {
+            // Menembak Express Gateway (Contoh: http://localhost:3000/api/perangkat/user/UUID-USER)
+            // Catatan: Pastikan di Express route Anda, rute ini sudah sesuai untuk mengambil tabel 'perangkat' berdasarkan id_user
+            $response = Http::withToken($token)
+                            ->timeout(10) // Mencegah loading terlalu lama jika gateway mati
+                            ->get("{$this->gatewayUrl}/user/{$userId}");
+
+            // PENGAMAN 2: Jika gateway merespon tapi mengembalikan status gagal (4xx atau 5xx)
             if ($response->failed()) {
-                \Log::error('DeviceController: Gagal ambil perangkat user', [
+                Log::error('DeviceController: Gateway mengembalikan status eror', [
                     'userId' => $userId,
                     'status' => $response->status(),
                     'body'   => $response->body(),
                 ]);
 
-                // Tetap render halaman dengan data kosong + pesan error
                 return Inertia::render('penggunaPerangkat', [
                     'user'    => session('admin'),
                     'devices' => [],
                     'userId'  => $userId,
-                    'error'   => 'Gagal memuat perangkat. Coba lagi nanti.',
+                    'error'   => 'Gagal memuat data perangkat dari server gateway (Status: ' . $response->status() . ').',
                 ]);
             }
 
-            $raw     = $response->json();
-            $devices = $raw['data'] ?? $raw ?? [];
+            $raw = $response->json();
+            
+            // PENGAMAN 3: Ekstraksi data secara berlapis agar adaptif dengan format json Express
+            // Mencakup format { data: [...] } atau langsung berupa array [...]
+            if (isset($raw['data'])) {
+                $devices = $raw['data'];
+            } elseif (isset($raw['perangkat'])) {
+                $devices = $raw['perangkat'];
+            } else {
+                $devices = $raw;
+            }
 
-            // Pastikan selalu array
+            // Validasi akhir untuk memastikan data yang dikirim ke React mutlak berbentuk Array
             if (!is_array($devices)) {
                 $devices = [];
             }
 
+            // Kembalikan ke halaman React penggunaPerangkat (huruf p kecil di awal sesuai file Anda)
             return Inertia::render('penggunaPerangkat', [
                 'user'    => session('admin'),
                 'devices' => $devices,
@@ -104,13 +124,17 @@ class DeviceController extends Controller
             ]);
 
         } catch (\Exception $e) {
-            \Log::error('DeviceController: Exception', ['message' => $e->getMessage()]);
+            // PENGAMAN 4: Mengatasi jika server Express mati total / tidak aktif
+            Log::error('DeviceController: Koneksi Gateway terputus (Express Mati)', [
+                'userId'  => $userId,
+                'message' => $e->getMessage()
+            ]);
 
             return Inertia::render('penggunaPerangkat', [
                 'user'    => session('admin'),
                 'devices' => [],
                 'userId'  => $userId,
-                'error'   => 'Gateway tidak merespon.',
+                'error'   => 'Tidak dapat terhubung ke server gateway. Pastikan microservice Express berjalan di port 3000.',
             ]);
         }
     }
@@ -118,7 +142,6 @@ class DeviceController extends Controller
     /**
      * Tambah Perangkat Baru
      * @authenticated
-     * @bodyParam foto_perangkat file required Gambar perangkat laptop.
      */
     public function store(Request $request)
     {
@@ -156,7 +179,7 @@ class DeviceController extends Controller
             'merk'          => 'required|string',
             'model'         => 'required|string',
             'serial_number' => 'required|string',
-            'foto_perangkat'=> 'required|image|mimes:jpeg,png,jpg|max:2048',
+            'foto_perangkat'=> 'nullable|image|mimes:jpeg,png,jpg|max:2048', // Diubah ke nullable jika foto tidak diganti
         ]);
 
         $token = session('access_token') ?? $request->bearerToken();
@@ -181,7 +204,6 @@ class DeviceController extends Controller
     /**
      * Hapus Perangkat
      * @authenticated
-     * @urlParam id string required ID Perangkat (UUID).
      */
     public function destroy($id)
     {

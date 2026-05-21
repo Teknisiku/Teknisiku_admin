@@ -36,28 +36,29 @@ class UserController extends Controller
             return back()->withErrors(['message' => 'Gagal mengambil daftar pengguna dari API Gateway.']);
         }
 
-        $allUsers = $response->json() ?? [];
+        // Coba ambil dari ['data'] dulu, fallback ke root array
+        $raw      = $response->json();
+        $allUsers = $raw['data'] ?? (is_array($raw) ? $raw : []);
 
-        // Helper: paksa konversi stdClass/object ke array (rekursif)
+        \Log::info('DEBUG raw response', [
+            'keys'        => is_array($raw) ? array_keys($raw) : 'bukan array',
+            'total_users' => count($allUsers),
+            'sample'      => array_slice($allUsers, 0, 1),
+        ]);
+
+        // Helper: paksa konversi stdClass/object ke array rekursif
         $toArray = fn($val) => is_object($val)
             ? json_decode(json_encode($val), true)
             : (is_array($val) ? $val : []);
 
-        // Ambil current user dari session dengan aman
-        $sessionAdmin = $toArray(session('admin'));
+        // FIX: session('admin') = $data['user'] langsung dari AuthController
+        $currentUser = $toArray(session('admin'));
+        $currentId   = $currentUser['id'] ?? null;
 
-        if (isset($sessionAdmin['data'])) {
-            $currentUser = is_array($sessionAdmin['data'])
-                ? $sessionAdmin['data']
-                : $toArray($sessionAdmin['data']);
-        } elseif (isset($sessionAdmin['id'])) {
-            $currentUser = $sessionAdmin;
-        } else {
-            $sessionUser = $toArray(session('user'));
-            $currentUser = $sessionUser['data'] ?? $sessionUser ?? [];
-        }
-
-        $currentId = $currentUser['id'] ?? null;
+        \Log::info('DEBUG currentUser', [
+            'currentId'   => $currentId,
+            'currentUser' => $currentUser,
+        ]);
 
         // Hitung badge per-role
         $adminCount = $penggunaCount = $teknisiCount = $ownerCount = 0;
@@ -98,11 +99,12 @@ class UserController extends Controller
             return $u;
         }, array_values($filteredUsers));
 
-        \Log::info('UserController renderUserTabs', [
+        \Log::info('UserController renderUserTabs RESULT', [
             'role'        => $role,
             'currentId'   => $currentId,
             'totalAll'    => count($allUsers),
             'totalFilter' => count($finalUsers),
+            'sample'      => array_slice($finalUsers, 0, 1),
         ]);
 
         return Inertia::render($componentName, [
@@ -113,6 +115,104 @@ class UserController extends Controller
             'Owner'            => $ownerCount,
             'usersFromBackend' => $finalUsers,
         ]);
+    }
+
+    /**
+     * Halaman Detail Teknisi (dokumen profesional + relasi cabang & owner)
+     */
+    public function detailTeknisi($teknisiId)
+    {
+        $token   = session('access_token');
+        $baseUrl = 'http://localhost:3000/api';
+
+        try {
+            $teknisiRes = Http::withToken($token)
+                ->timeout(10)
+                ->get("{$baseUrl}/user/{$teknisiId}");
+
+            \Log::info('DEBUG detailTeknisi response', [
+                'teknisiId' => $teknisiId,
+                'status'    => $teknisiRes->status(),
+                'body'      => $teknisiRes->json(),
+            ]);
+
+            if ($teknisiRes->failed()) {
+                return Inertia::render('penggunaDetailTeknisi', [
+                    'user'    => session('admin'),
+                    'teknisi' => [],
+                    'error'   => 'Gagal memuat data teknisi.',
+                ]);
+            }
+
+            $raw     = $teknisiRes->json();
+            $teknisi = $raw['data'] ?? (is_array($raw) ? $raw : []);
+
+            return Inertia::render('penggunaDetailTeknisi', [
+                'user'    => session('admin'),
+                'teknisi' => $teknisi,
+                'error'   => null,
+            ]);
+
+        } catch (\Exception $e) {
+            \Log::error('UserController detailTeknisi Exception', [
+                'message' => $e->getMessage(),
+            ]);
+
+            return Inertia::render('penggunaDetailTeknisi', [
+                'user'    => session('admin'),
+                'teknisi' => [],
+                'error'   => 'Gateway tidak merespon.',
+            ]);
+        }
+    }
+
+    /**
+     * Halaman Detail Owner (dokumen perizinan + relasi cabang & toko induk)
+     */
+    public function detailOwner($ownerId)
+    {
+        $token   = session('access_token');
+        $baseUrl = 'http://localhost:3000/api';
+
+        try {
+            $ownerRes = Http::withToken($token)
+                ->timeout(10)
+                ->get("{$baseUrl}/user/{$ownerId}");
+
+            \Log::info('DEBUG detailOwner response', [
+                'ownerId' => $ownerId,
+                'status'  => $ownerRes->status(),
+                'body'    => $ownerRes->json(),
+            ]);
+
+            if ($ownerRes->failed()) {
+                return Inertia::render('penggunaDetailOwner', [
+                    'user'  => session('admin'),
+                    'owner' => [],
+                    'error' => 'Gagal memuat data owner.',
+                ]);
+            }
+
+            $raw   = $ownerRes->json();
+            $owner = $raw['data'] ?? (is_array($raw) ? $raw : []);
+
+            return Inertia::render('penggunaDetailOwner', [
+                'user'  => session('admin'),
+                'owner' => $owner,
+                'error' => null,
+            ]);
+
+        } catch (\Exception $e) {
+            \Log::error('UserController detailOwner Exception', [
+                'message' => $e->getMessage(),
+            ]);
+
+            return Inertia::render('penggunaDetailOwner', [
+                'user'  => session('admin'),
+                'owner' => [],
+                'error' => 'Gateway tidak merespon.',
+            ]);
+        }
     }
 
     public function getProfiles(Request $request)
@@ -130,8 +230,8 @@ class UserController extends Controller
 
         if ($response->successful()) {
             $userData = $response->json();
-            session(['admin' => $userData]);
-            session(['user'  => $userData]);
+            session(['admin' => $userData['data'] ?? $userData]);
+            session(['user'  => $userData['data'] ?? $userData]);
         }
 
         return response()->json($response->json(), $response->status());
@@ -166,9 +266,11 @@ class UserController extends Controller
             ]);
         }
 
-        if ($response->successful() && isset($response->json()['data'])) {
-            session(['admin' => $response->json()['data']]);
-            session(['user'  => $response->json()['data']]);
+        if ($response->successful()) {
+            $result   = $response->json();
+            $userData = $result['data'] ?? $result;
+            session(['admin' => $userData]);
+            session(['user'  => $userData]);
         }
 
         if ($request->header('X-Inertia')) {
@@ -186,11 +288,10 @@ class UserController extends Controller
         $response = Http::withToken($token)->delete($this->gatewayUrl);
 
         if ($response->successful()) {
-            $result = $response->json();
-            if (isset($result['data'])) {
-                session(['admin' => $result['data']]);
-                session(['user'  => $result['data']]);
-            }
+            $result   = $response->json();
+            $userData = $result['data'] ?? $result;
+            session(['admin' => $userData]);
+            session(['user'  => $userData]);
             return back()->with('success', 'Foto profil berhasil dihapus');
         }
 

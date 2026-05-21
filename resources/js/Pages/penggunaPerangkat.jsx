@@ -5,14 +5,8 @@ import Sidebar from "@/Components/Sidebar";
 export default function PenggunaPerangkat({ devices, userId, error }) {
     const { url } = usePage();
 
+    // Pastikan data berupa array, berikan fallback array kosong jika null/undefined
     const displayDevices = devices ?? [];
-
-    const tabs = [
-        { name: "Admin",    href: "/admin/pengguna/admin"   },
-        { name: "Pengguna", href: "/admin/pengguna/user"    },
-        { name: "Teknisi",  href: "/admin/pengguna/teknisi" },
-        { name: "Owner",    href: "/admin/pengguna/owner"   },
-    ];
 
     return (
         <div className="flex bg-[#020b17] min-h-screen font-sans">
@@ -22,7 +16,7 @@ export default function PenggunaPerangkat({ devices, userId, error }) {
                 <div>
                     {/* HEADER */}
                     <div className="flex items-center gap-4 mb-8">
-                        {/* Tombol Kembali */}
+                        {/* Tombol Kembali menggunakan router.visit */}
                         <button
                             onClick={() => router.visit("/admin/pengguna/user")}
                             className="flex items-center justify-center w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 transition-colors text-slate-400 hover:text-white"
@@ -52,7 +46,7 @@ export default function PenggunaPerangkat({ devices, userId, error }) {
                         </div>
                     )}
 
-                    {/* EMPTY STATE */}
+                    {/* EMPTY STATE (JIKA DATA KOSONG) */}
                     {!error && displayDevices.length === 0 && (
                         <div className="flex flex-col items-center justify-center py-24 text-center">
                             <div className="w-16 h-16 rounded-2xl bg-slate-800 flex items-center justify-center mb-4">
@@ -62,7 +56,7 @@ export default function PenggunaPerangkat({ devices, userId, error }) {
                             </div>
                             <p className="text-white font-black text-base">Belum Ada Perangkat</p>
                             <p className="text-slate-500 text-xs mt-1">
-                                Pengguna ini belum memiliki perangkat yang terdaftar.
+                                Pengguna ini belum memiliki perangkat yang terdaftar di database.
                             </p>
                         </div>
                     )}
@@ -70,77 +64,82 @@ export default function PenggunaPerangkat({ devices, userId, error }) {
                     {/* GRID PERANGKAT */}
                     {!error && displayDevices.length > 0 && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {displayDevices.map((device, index) => (
-                                <div
-                                    key={device.id ?? index}
-                                    className="bg-[#031225] border border-slate-800 rounded-xl overflow-hidden shadow-xl hover:border-slate-600 transition-colors"
-                                >
-                                    {/* Foto Perangkat */}
-                                    {device.foto_perangkat ? (
-                                        <img
-                                            src={device.foto_perangkat}
-                                            alt={device.nama}
-                                            className="w-full h-40 object-cover"
-                                        />
-                                    ) : (
-                                        <div className="w-full h-40 bg-slate-800/50 flex items-center justify-center">
-                                            <svg xmlns="http://www.w3.org/2000/svg" className="w-10 h-10 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                                            </svg>
-                                        </div>
-                                    )}
+                            {displayDevices.map((device, index) => {
+                                // Fallback penamaan ID perangkat unik dari Supabase
+                                const deviceKey = device.id_perangkat ?? device.id ?? `device-${index}`;
+                                const statusPerangkat = device.status ?? "Aktif";
 
-                                    {/* Info Perangkat */}
-                                    <div className="p-4 space-y-3">
-                                        {/* Nama & Status */}
-                                        <div className="flex items-start justify-between gap-2">
-                                            <p className="text-white font-black text-sm tracking-wide leading-tight">
-                                                {device.nama}
-                                            </p>
-                                            <span className={`shrink-0 text-[9px] font-black uppercase tracking-widest px-2 py-1 rounded-full border ${
-                                                (device.status ?? "").toLowerCase() === "aktif"
-                                                    ? "bg-green-500/10 text-green-400 border-green-500/20"
-                                                    : (device.status ?? "").toLowerCase() === "rusak"
-                                                    ? "bg-red-500/10 text-red-400 border-red-500/20"
-                                                    : "bg-blue-500/10 text-blue-400 border-blue-500/20"
-                                            }`}>
-                                                {device.status ?? "Aktif"}
-                                            </span>
-                                        </div>
-
-                                        {/* Merk & Model */}
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
-                                                {device.merk}
-                                            </span>
-                                            <span className="text-slate-700">·</span>
-                                            <span className="text-[10px] text-slate-400">
-                                                {device.model}
-                                            </span>
-                                        </div>
-
-                                        {/* Deskripsi */}
-                                        {device.deskripsi && (
-                                            <p className="text-slate-500 text-[11px] leading-relaxed line-clamp-2">
-                                                {device.deskripsi}
-                                            </p>
+                                return (
+                                    <div
+                                        key={deviceKey}
+                                        className="bg-[#031225] border border-slate-800 rounded-xl overflow-hidden shadow-xl hover:border-slate-600 transition-colors"
+                                    >
+                                        {/* Foto Perangkat */}
+                                        {device.foto_perangkat ?? device.image_url ? (
+                                            <img
+                                                src={device.foto_perangkat ?? device.image_url}
+                                                alt={device.nama ?? device.nama_perangkat}
+                                                className="w-full h-40 object-cover"
+                                            />
+                                        ) : (
+                                            <div className="w-full h-40 bg-slate-800/50 flex items-center justify-center">
+                                                <svg xmlns="http://www.w3.org/2000/svg" className="w-10 h-10 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                                </svg>
+                                            </div>
                                         )}
 
-                                        {/* Divider */}
-                                        <div className="border-t border-slate-800/80 pt-3">
-                                            {/* Serial Number */}
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-[10px] font-black uppercase tracking-widest text-slate-600">
-                                                    Serial Number
+                                        {/* Info Perangkat */}
+                                        <div className="p-4 space-y-3">
+                                            {/* Nama & Status */}
+                                            <div className="flex items-start justify-between gap-2">
+                                                <p className="text-white font-black text-sm tracking-wide leading-tight">
+                                                    {device.nama ?? device.nama_perangkat ?? "Perangkat Tanpa Nama"}
+                                                </p>
+                                                <span className={`shrink-0 text-[9px] font-black uppercase tracking-widest px-2 py-1 rounded-full border ${
+                                                    statusPerangkat.toLowerCase() === "aktif"
+                                                        ? "bg-green-500/10 text-green-400 border-green-500/20"
+                                                        : statusPerangkat.toLowerCase() === "rusak"
+                                                        ? "bg-red-500/10 text-red-400 border-red-500/20"
+                                                        : "bg-blue-500/10 text-blue-400 border-blue-500/20"
+                                                }`}>
+                                                    {statusPerangkat}
                                                 </span>
-                                                <span className="text-[10px] font-mono text-slate-400 bg-slate-800 px-2 py-0.5 rounded">
-                                                    {device.serial_number ?? "-"}
+                                            </div>
+
+                                            {/* Merk & Model */}
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+                                                    {device.merk ?? device.brand ?? "—"}
                                                 </span>
+                                                <span className="text-slate-700">·</span>
+                                                <span className="text-[10px] text-slate-400">
+                                                    {device.model ?? device.tipe ?? "—"}
+                                                </span>
+                                            </div>
+
+                                            {/* Deskripsi */}
+                                            {(device.deskripsi ?? device.description) && (
+                                                <p className="text-slate-500 text-[11px] leading-relaxed line-clamp-2">
+                                                    {device.deskripsi ?? device.description}
+                                                </p>
+                                            )}
+
+                                            {/* Divider & Serial Number */}
+                                            <div className="border-t border-slate-800/80 pt-3">
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-600">
+                                                        Serial Number
+                                                    </span>
+                                                    <span className="text-[10px] font-mono text-slate-400 bg-slate-800 px-2 py-0.5 rounded">
+                                                        {device.serial_number ?? device.sn ?? device.no_serial ?? "-"}
+                                                    </span>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     )}
                 </div>
