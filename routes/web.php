@@ -40,26 +40,8 @@ Route::middleware(['admin.only'])
             ]);
         })->name('/pengguna/user');
 
-        Route::get('/pengajuan/ajuan', function () {
-            return Inertia::render('pengajuanTabsAjuan', [
-                'user' => session('admin'),
-            ]);
-        })->name('/pengajuan/ajuan');
-
-        Route::get('/pengajuan/disetujui', function () {
-            return Inertia::render('pengajuanTabsDisetujui', [
-                'user' => session('admin'),
-            ]);
-        })->name('/pengajuan/disetujui');
-
-        Route::get('/pengajuan/ditolak', function () {
-            return Inertia::render('pengajuanTabsDitolak', [
-                'user' => session('admin'),
-            ]);
-        })->name('/pengajuan/ditolak');
-
-        Route::get('/pengajuan/ajuan', [PengajuanController::class, 'ajuan'])
-            ->name('pengajuan.ajuan');
+        // Halaman Pengajuan Toko
+        Route::get('/pengajuan', [PengajuanController::class, 'ajuan'])->name('pengajuan');
 
         // Halaman Daftar Toko (DaftarToko)
         Route::get('/daftartoko', function () {
@@ -79,5 +61,4 @@ Route::middleware(['admin.only'])
         Route::post('/update-profile', [UserController::class, 'updateProfile']);
         Route::post('/delete-profile-picture', [UserController::class, 'deleteProfilePicture']);
         Route::post('/change-password', [UserController::class, 'changePassword']);
-        
     });
