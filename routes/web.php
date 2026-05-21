@@ -21,7 +21,7 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 // Digabungkan dalam satu group dengan prefix 'admin' agar rapi dan sesuai dengan Sidebar.jsx
 Route::middleware(['admin.only'])
     ->prefix('admin')
-    ->name('admin.')
+    ->name('admin.')    
     ->group(function () {
 
         // Dashboard Admin
@@ -42,8 +42,8 @@ Route::middleware(['admin.only'])
 
         // Halaman Pengajuan Toko
         Route::get('/pengajuan', [PengajuanController::class, 'ajuan'])->name('pengajuan');
-        Route::get('/pengajuan/disetujui', [PengajuanController::class, 'disetujui'])->name('pengajuan.disetujui');
-        Route::get('/pengajuan/ditolak', [PengajuanController::class, 'ditolak'])->name('pengajuan.ditolak');
+        Route::get('/pengajuan/disetujui', [PengajuanController::class, 'disetujui']);
+        Route::get('/pengajuan/ditolak', [PengajuanController::class, 'ditolak']);
 
         // Halaman Daftar Toko (DaftarToko)
         Route::get('/daftartoko', function () {

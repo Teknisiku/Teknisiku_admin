@@ -1,8 +1,14 @@
 import React, { useState } from "react";
 import { Head, usePage } from "@inertiajs/react";
+
 import Sidebar from "@/Components/Sidebar";
 import TabsBar from "@/Components/TabsBar";
 import SearchBar from "@/Components/SearchBar";
+import Badge from "@/Components/Badge";
+import Button from "@/Components/Button";
+import Modal from "@/Components/Modal";
+import Warning from "@/Components/Warning";
+import DataNotFound from "@/Components/DataNotFound";
 import Copyright from "@/Components/Copyright";
 
 export default function PengajuanTabsAjuan({
@@ -11,8 +17,11 @@ export default function PengajuanTabsAjuan({
     Disetujui,
     Ditolak,
 }) {
+
     const { url } = usePage();
+
     const [searchTerm, setSearchTerm] = useState("");
+    const [selectedCabang, setSelectedCabang] = useState(null);
 
     const navigationTabs = [
         {
@@ -35,105 +44,268 @@ export default function PengajuanTabsAjuan({
         },
     ];
 
-    // Filter data berdasarkan search term
-    const filteredData = cabangFromBackend?.filter((cabang) =>
-        cabang.nama_cabang?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        cabang.alamat_lengkap?.toLowerCase().includes(searchTerm.toLowerCase())
-    ) || [];
+    // FILTER SEARCH
+    const filteredData =
+        cabangFromBackend?.filter(
+            (cabang) =>
+                cabang.nama_cabang
+                    ?.toLowerCase()
+                    .includes(searchTerm.toLowerCase()) ||
+
+                cabang.alamat_lengkap
+                    ?.toLowerCase()
+                    .includes(searchTerm.toLowerCase())
+        ) || [];
 
     return (
         <div className="flex min-h-screen bg-[#020b17]">
-            <Head title="Pengajuan Toko" />
 
-            {/* Sidebar di Kiri */}
+            <Head title="Pengajuan Cabang" />
+
+            {/* SIDEBAR */}
             <Sidebar />
 
             <main className="flex-1 flex flex-col">
+
                 <div className="p-8 flex-1">
-                    {/* Header Section */}
+
+                    {/* HEADER */}
                     <div className="mb-8">
+
                         <h1 className="text-2xl font-bold text-white mb-2">
-                            Pengajuan Toko Baru
+                            Pengajuan Cabang Baru
                         </h1>
+
                         <p className="text-slate-400 text-sm">
-                            Kelola dan verifikasi pendaftaran mitra teknisi baru di platform TeknisiKu.
+                            Daftar cabang yang telah diajukan.
                         </p>
+
                     </div>
 
-                    {/* Search Bar Section */}
+                    {/* WARNING */}
+                    <Warning
+                        message="Pastikan data cabang valid sebelum menyetujui pengajuan."
+                        className="mb-6"
+                    />
+
+                    {/* SEARCH */}
                     <div className="flex justify-between items-center mb-6">
+
                         <div className="w-1/3">
+
                             <SearchBar
                                 value={searchTerm}
                                 onChange={setSearchTerm}
-                                placeholder="Cari pengajuan..."
+                                placeholder="Cari cabang..."
                             />
+
                         </div>
+
                     </div>
 
+                    {/* TABS */}
                     <TabsBar tabs={navigationTabs} />
 
-                    {/* Table Section */}
+                    {/* TABLE */}
                     <div className="bg-[#031225] border border-slate-800 rounded-2xl overflow-hidden shadow-xl mt-6">
+
                         <table className="w-full text-left border-collapse">
+
                             <thead>
+
                                 <tr className="bg-slate-800/30">
+
                                     <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
                                         Nama Cabang
                                     </th>
+
                                     <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
                                         Alamat
                                     </th>
+
                                     <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
                                         Status
                                     </th>
+
                                     <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
                                         Tanggal
                                     </th>
+
+                                    <th className="p-4 text-center text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
+                                        Aksi
+                                    </th>
+
                                 </tr>
+
                             </thead>
+
                             <tbody>
+
                                 {filteredData.length > 0 ? (
+
                                     filteredData.map((cabang) => (
+
                                         <tr
                                             key={cabang.id_cabang}
                                             className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors"
                                         >
+
+                                            {/* NAMA CABANG */}
                                             <td className="p-4">
+
                                                 <p className="text-white font-bold text-sm">
                                                     {cabang.nama_cabang}
                                                 </p>
+
                                             </td>
+
+                                            {/* ALAMAT */}
                                             <td className="p-4">
+
                                                 <p className="text-slate-400 text-sm">
                                                     {cabang.alamat_lengkap}
                                                 </p>
+
                                             </td>
+
+                                            {/* STATUS */}
                                             <td className="p-4">
-                                                <span className="text-yellow-500 text-xs font-bold uppercase">
+
+                                                <Badge variant="warning">
                                                     {cabang.status_approval}
-                                                </span>
+                                                </Badge>
+
                                             </td>
+
+                                            {/* CREATED */}
                                             <td className="p-4">
+
                                                 <p className="text-slate-300 text-sm">
-                                                    {cabang.created_at ? new Date(cabang.created_at).toLocaleDateString() : '-'}
+                                                    {
+                                                        cabang.created_at
+                                                            ? new Date(
+                                                                  cabang.created_at
+                                                              ).toLocaleDateString()
+                                                            : "-"
+                                                    }
                                                 </p>
+
                                             </td>
+
+                                            {/* AKSI */}
+                                            <td className="p-4 text-center">
+
+                                                <Button
+                                                    variant="warning"
+                                                    className="w-auto px-4 py-2 text-xs"
+                                                    onClick={() =>
+                                                        setSelectedCabang(cabang)
+                                                    }
+                                                >
+                                                    Detail
+                                                </Button>
+
+                                            </td>
+
                                         </tr>
+
                                     ))
+
                                 ) : (
+
                                     <tr>
-                                        <td colSpan="4" className="p-8 text-center text-slate-500 text-sm">
-                                            Tidak ada data pengajuan pending.
+
+                                        <td colSpan="5">
+
+                                            <DataNotFound
+                                                message="Tidak ada data pengajuan pending."
+                                            />
+
                                         </td>
+
                                     </tr>
+
                                 )}
+
                             </tbody>
+
                         </table>
+
                     </div>
+
                 </div>
+
+                {/* FOOTER */}
                 <Copyright />
+
             </main>
+
+            {/* MODAL DETAIL */}
+            <Modal
+                isOpen={!!selectedCabang}
+                onClose={() => setSelectedCabang(null)}
+                title="Detail Pengajuan"
+                footer={
+                    <>
+                        <Button
+                            variant="danger"
+                            className="w-auto"
+                        >
+                            Tolak
+                        </Button>
+
+                        <Button
+                            variant="warning"
+                            className="w-auto"
+                        >
+                            Setujui
+                        </Button>
+                    </>
+                }
+            >
+
+                <div className="space-y-4">
+
+                    <div>
+
+                        <p className="text-slate-500 text-xs mb-1">
+                            Nama Cabang
+                        </p>
+
+                        <p className="text-white font-bold">
+                            {selectedCabang?.nama_cabang}
+                        </p>
+
+                    </div>
+
+                    <div>
+
+                        <p className="text-slate-500 text-xs mb-1">
+                            Alamat
+                        </p>
+
+                        <p className="text-slate-300">
+                            {selectedCabang?.alamat_lengkap}
+                        </p>
+
+                    </div>
+
+                    <div>
+
+                        <p className="text-slate-500 text-xs mb-1">
+                            Nomor Telepon
+                        </p>
+
+                        <p className="text-slate-300">
+                            {selectedCabang?.no_telp_cabang}
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </Modal>
+
         </div>
     );
 }
