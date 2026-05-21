@@ -2,18 +2,24 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Cabang;
+use Illuminate\Support\Facades\Http;
 use Inertia\Inertia;
 
 class PengajuanController extends Controller
 {
     public function ajuan()
     {
-        $cabang = Cabang::where('status_approval', 'pending')->get();
+        $response = Http::get(
+            'http://localhost:3000/api/cabang/pengajuan/ajuan'
+        );
 
-        return Inertia::render('pengajuan', [
+        $cabang = $response->json() ?? [];
+
+        return Inertia::render('pengajuanTabsAjuan', [
             'cabangFromBackend' => $cabang,
-            'activeTab' => 'ajuan',
+            'Ajuan' => count($cabang),
+            'Disetujui' => 0,
+            'Ditolak' => 0,
         ]);
     }
 }

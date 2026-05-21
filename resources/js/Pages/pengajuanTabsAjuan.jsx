@@ -2,6 +2,7 @@ import React from "react";
 import { Link, usePage } from "@inertiajs/react";
 import Sidebar from "@/Components/Sidebar";
 
+
 export default function PengajuanTabsAjuan({
     cabangFromBackend = [],
     Ajuan,
