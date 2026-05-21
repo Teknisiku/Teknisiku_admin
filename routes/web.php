@@ -42,6 +42,8 @@ Route::middleware(['admin.only'])
 
         // Halaman Pengajuan Toko
         Route::get('/pengajuan', [PengajuanController::class, 'ajuan'])->name('pengajuan');
+        Route::get('/pengajuan/disetujui', [PengajuanController::class, 'disetujui'])->name('pengajuan.disetujui');
+        Route::get('/pengajuan/ditolak', [PengajuanController::class, 'ditolak'])->name('pengajuan.ditolak');
 
         // Halaman Daftar Toko (DaftarToko)
         Route::get('/daftartoko', function () {
