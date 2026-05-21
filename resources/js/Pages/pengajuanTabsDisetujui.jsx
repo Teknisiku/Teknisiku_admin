@@ -161,7 +161,7 @@ export default function PengajuanTabsDisetujui({
 
                                             <td className="p-4">
 
-                                                <Badge variant="success">
+                                                <Badge variant="warning">
                                                     {cabang.status_approval}
                                                 </Badge>
 
@@ -184,7 +184,7 @@ export default function PengajuanTabsDisetujui({
                                             <td className="p-4 text-center">
 
                                                 <Button
-                                                    variant="success"
+                                                    variant="warning"
                                                     className="w-auto px-4 py-2 text-xs"
                                                     onClick={() =>
                                                         setSelectedCabang(cabang)
