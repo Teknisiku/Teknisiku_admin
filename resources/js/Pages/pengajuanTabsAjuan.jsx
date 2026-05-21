@@ -3,6 +3,7 @@ import { Head, usePage } from "@inertiajs/react";
 import Sidebar from "@/Components/Sidebar";
 import TabsBar from "@/Components/TabsBar";
 import SearchBar from "@/Components/SearchBar";
+import Copyright from "@/Components/Copyright";
 
 export default function PengajuanTabsAjuan({
     cabangFromBackend = [],
@@ -13,29 +14,31 @@ export default function PengajuanTabsAjuan({
     const { url } = usePage();
     const [searchTerm, setSearchTerm] = useState("");
 
-    const tabs = [
+    const navigationTabs = [
         {
             label: "Ajuan",
             count: Ajuan ?? 0,
             href: "/admin/pengajuan",
-            isActive: url === "/admin/pengajuan" || url === "/admin/pengajuan/ajuan",
+            isActive: url === "/admin/pengajuan",
         },
         {
-            name: "Disetujui",
-            href: "/admin/pengajuan/disetujui",
+            label: "Disetujui",
             count: Disetujui ?? 0,
+            href: "/admin/pengajuan/disetujui",
+            isActive: url === "/admin/pengajuan/disetujui",
         },
         {
-            name: "Ditolak",
-            href: "/admin/pengajuan/ditolak",
+            label: "Ditolak",
             count: Ditolak ?? 0,
+            href: "/admin/pengajuan/ditolak",
+            isActive: url === "/admin/pengajuan/ditolak",
         },
     ];
 
     // Filter data berdasarkan search term
     const filteredData = cabangFromBackend?.filter((cabang) =>
-        cabang.nama_cabang.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        cabang.alamat_lengkap.toLowerCase().includes(searchTerm.toLowerCase())
+        cabang.nama_cabang?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        cabang.alamat_lengkap?.toLowerCase().includes(searchTerm.toLowerCase())
     ) || [];
 
     return (
@@ -45,8 +48,8 @@ export default function PengajuanTabsAjuan({
             {/* Sidebar di Kiri */}
             <Sidebar />
 
-            <main className="flex-1">
-                <div className="p-8">
+            <main className="flex-1 flex flex-col">
+                <div className="p-8 flex-1">
                     {/* Header Section */}
                     <div className="mb-8">
                         <h1 className="text-2xl font-bold text-white mb-2">
@@ -113,7 +116,7 @@ export default function PengajuanTabsAjuan({
                                             </td>
                                             <td className="p-4">
                                                 <p className="text-slate-300 text-sm">
-                                                    {new Date(cabang.created_at).toLocaleDateString()}
+                                                    {cabang.created_at ? new Date(cabang.created_at).toLocaleDateString() : '-'}
                                                 </p>
                                             </td>
                                         </tr>
@@ -129,6 +132,7 @@ export default function PengajuanTabsAjuan({
                         </table>
                     </div>
                 </div>
+                <Copyright />
             </main>
         </div>
     );

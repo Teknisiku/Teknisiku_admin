@@ -90,7 +90,7 @@ export default function Sidebar() {
 
                     {/* Pengajuan Toko */}
                     <Link
-                        href="/admin/pengajuan/ajuan"
+                        href="/admin/pengajuan"
                         className={`flex items-center justify-between p-4 rounded-xl transition-all duration-200 group ${isActive("/admin/pengajuan") ? "bg-[#ee7711] text-white font-bold shadow-lg shadow-orange-600/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"}`}
                     >
                         <div className="flex items-center gap-3">
