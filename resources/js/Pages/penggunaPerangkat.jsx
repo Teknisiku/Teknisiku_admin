@@ -1,9 +1,9 @@
 import React from "react";
-import { Link, usePage, router } from "@inertiajs/react";
+import { Link, router } from "@inertiajs/react";
 import Sidebar from "@/Components/Sidebar";
 
 export default function PenggunaPerangkat({ devices, userId, error }) {
-    const { url } = usePage();
+    // Variabel url dari usePage() dihapus karena tidak digunakan di dalam komponen ini.
 
     // Pastikan data berupa array, berikan fallback array kosong jika null/undefined
     const displayDevices = devices ?? [];
@@ -20,6 +20,7 @@ export default function PenggunaPerangkat({ devices, userId, error }) {
                         <button
                             onClick={() => router.visit("/admin/pengguna/user")}
                             className="flex items-center justify-center w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 transition-colors text-slate-400 hover:text-white"
+                            title="Kembali ke Daftar Pengguna"
                         >
                             <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -36,7 +37,7 @@ export default function PenggunaPerangkat({ devices, userId, error }) {
                         </div>
                     </div>
 
-                    {/* ERROR STATE */}
+                    {/* ERROR STATE DARI BACKEND */}
                     {error && (
                         <div className="mb-6 flex items-center gap-3 bg-red-500/10 border border-red-500/20 rounded-xl px-5 py-4">
                             <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-red-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -46,7 +47,7 @@ export default function PenggunaPerangkat({ devices, userId, error }) {
                         </div>
                     )}
 
-                    {/* EMPTY STATE (JIKA DATA KOSONG) */}
+                    {/* EMPTY STATE (JIKA DATA KOSONG NAMUN TIDAK ERROR) */}
                     {!error && displayDevices.length === 0 && (
                         <div className="flex flex-col items-center justify-center py-24 text-center">
                             <div className="w-16 h-16 rounded-2xl bg-slate-800 flex items-center justify-center mb-4">
@@ -68,6 +69,7 @@ export default function PenggunaPerangkat({ devices, userId, error }) {
                                 // Fallback penamaan ID perangkat unik dari Supabase
                                 const deviceKey = device.id_perangkat ?? device.id ?? `device-${index}`;
                                 const statusPerangkat = device.status ?? "Aktif";
+                                const imageUrl = device.foto_perangkat ?? device.image_url;
 
                                 return (
                                     <div
@@ -75,11 +77,15 @@ export default function PenggunaPerangkat({ devices, userId, error }) {
                                         className="bg-[#031225] border border-slate-800 rounded-xl overflow-hidden shadow-xl hover:border-slate-600 transition-colors"
                                     >
                                         {/* Foto Perangkat */}
-                                        {device.foto_perangkat ?? device.image_url ? (
+                                        {imageUrl ? (
                                             <img
-                                                src={device.foto_perangkat ?? device.image_url}
-                                                alt={device.nama ?? device.nama_perangkat}
-                                                className="w-full h-40 object-cover"
+                                                src={imageUrl}
+                                                alt={device.nama ?? device.nama_perangkat ?? "Foto Perangkat"}
+                                                className="w-full h-40 object-cover bg-slate-800/50"
+                                                // REVISI: Mencegah icon gambar rusak muncul jika link gambar gagal diload (404/broken)
+                                                onError={(e) => {
+                                                    e.target.style.display = 'none';
+                                                }}
                                             />
                                         ) : (
                                             <div className="w-full h-40 bg-slate-800/50 flex items-center justify-center">
@@ -126,7 +132,7 @@ export default function PenggunaPerangkat({ devices, userId, error }) {
                                             )}
 
                                             {/* Divider & Serial Number */}
-                                            <div className="border-t border-slate-800/80 pt-3">
+                                            <div className="border-t border-slate-800/80 pt-3 mt-1">
                                                 <div className="flex items-center justify-between">
                                                     <span className="text-[10px] font-black uppercase tracking-widest text-slate-600">
                                                         Serial Number
