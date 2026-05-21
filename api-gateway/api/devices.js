@@ -51,7 +51,34 @@ const isAdmin = async (req, res, next) => {
     }
 };
 
-// [GET] Lihat Perangkat Saya
+// ==========================================
+// RUTE BARU REVISI: Ambil Perangkat Berdasarkan ID User (Untuk Admin Laravel)
+// URL: GET /api/perangkat/user/:userId
+// ==========================================
+router.get("/user/:userId", isAdmin, async (req, res) => {
+    try {
+        const { userId } = req.params;
+
+        console.log(`[Express] Admin memanggil perangkat milik User ID: ${userId}`);
+
+        const { data, error } = await supabase
+            .from("perangkat")
+            .select("*")
+            .eq("id_user", userId); // Mencari perangkat berdasarkan pemiliknya
+
+        if (error) {
+            throw error;
+        }
+
+        // Kembalikan data berupa array (jika null, balikkan array kosong)
+        res.json(data || []);
+    } catch (err) {
+        console.error("[Express Error GET by User]:", err.message);
+        res.status(400).json({ error: err.message });
+    }
+});
+
+// [GET] Lihat Perangkat Saya (Milik User Terautentikasi)
 router.get("/my", async (req, res) => {
     const { data, error } = await supabase
         .from("perangkat")
@@ -64,7 +91,7 @@ router.get("/my", async (req, res) => {
 
 // [GET] Semua Perangkat (Admin)
 router.get("/all", isAdmin, async (req, res) => {
-    const { data, error } = await supabase.from("perangkat").select("*"); // Sederhanakan dulu tanpa join untuk tes
+    const { data, error } = await supabase.from("perangkat").select("*"); 
 
     if (error) return res.status(400).json({ error: error.message });
     res.json(data || []);
@@ -76,7 +103,7 @@ router.get("/:id", async (req, res) => {
     const { data, error } = await supabase
         .from("perangkat")
         .select("*")
-        .eq("id_perangkat", id) // Sesuai gambar skema kamu
+        .eq("id_perangkat", id) 
         .single();
 
     if (error)
@@ -146,7 +173,6 @@ router.post("/:id", upload.single("foto_perangkat"), async (req, res) => {
     try {
         console.log(`[Express] Request Update untuk ID: ${id}`);
 
-        // Definisikan field yang diizinkan untuk di-update agar sinkron dengan POST
         const allowedFields = [
             "nama",
             "deskripsi",
@@ -158,14 +184,13 @@ router.post("/:id", upload.single("foto_perangkat"), async (req, res) => {
 
         const updates = {};
 
-        // Hanya masukkan field yang ada di req.body dan diizinkan
         allowedFields.forEach((field) => {
             if (req.body[field] !== undefined) {
                 updates[field] = req.body[field];
             }
         });
 
-        // 1. Logika Upload Foto (Jika user mengunggah file baru)
+        // 1. Logika Upload Foto
         if (file) {
             const fileExt = file.originalname.split(".").pop();
             const fileName = `device-${id}-${Date.now()}.${fileExt}`;
@@ -187,7 +212,7 @@ router.post("/:id", upload.single("foto_perangkat"), async (req, res) => {
             updates.foto_perangkat = urlData.publicUrl;
         }
 
-        // 2. Validasi Status (Jika field status ikut di-update)
+        // 2. Validasi Status
         if (updates.status) {
             const allowedStatus = [
                 "normal",
@@ -202,7 +227,6 @@ router.post("/:id", upload.single("foto_perangkat"), async (req, res) => {
             }
         }
 
-        // Cek jika tidak ada data yang dikirim untuk di-update
         if (Object.keys(updates).length === 0) {
             return res
                 .status(400)
@@ -234,7 +258,7 @@ router.post("/:id", upload.single("foto_perangkat"), async (req, res) => {
     }
 });
 
-// [DELETE] Hapus Perangkat - BARU DITAMBAHKAN
+// [DELETE] Hapus Perangkat
 router.delete("/:id", async (req, res) => {
     const { id } = req.params;
 
