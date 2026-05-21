@@ -2,7 +2,6 @@ import React, { useState, useMemo } from "react";
 import { Link, usePage, router } from "@inertiajs/react";
 import Sidebar from "@/Components/Sidebar";
 import Warning from "@/Components/Warning";
-import SearchBar from "@/Components/SearchBar"; // Pastikan komponen ini ada
 
 export default function PenggunaTabsUser({
     usersFromBackend,
@@ -12,36 +11,35 @@ export default function PenggunaTabsUser({
     Owner,
 }) {
     const { url } = usePage();
-    const [searchQuery, setSearchQuery] = useState("");
+    const [search, setSearch] = useState("");
 
     const rawData = usersFromBackend ?? [];
 
-    // Implementasi Search (Filter Nama atau Email)
     const filteredData = useMemo(() => {
         return rawData.filter((user) => {
-            const name = (user.nama ?? user.name ?? "").toLowerCase();
+            const nama  = (user.nama ?? "").toLowerCase();
             const email = (user.email ?? "").toLowerCase();
             return (
-                name.includes(searchQuery.toLowerCase()) ||
-                email.includes(searchQuery.toLowerCase())
+                nama.includes(search.toLowerCase()) ||
+                email.includes(search.toLowerCase())
             );
         });
-    }, [rawData, searchQuery]);
+    }, [rawData, search]);
 
     const tabs = [
-        { name: "Admin",    href: "/admin/pengguna/admin",    count: Admin    ?? 0 },
-        { name: "Pengguna", href: "/admin/pengguna/user",     count: Pengguna ?? 0 },
-        { name: "Teknisi",  href: "/admin/pengguna/teknisi",  count: Teknisi  ?? 0 },
-        { name: "Owner",    href: "/admin/pengguna/owner",    count: Owner    ?? 0 },
+        { name: "Admin",    href: "/admin/pengguna/admin",   count: Admin    ?? 0 },
+        { name: "Pengguna", href: "/admin/pengguna/user",    count: Pengguna ?? 0 },
+        { name: "Teknisi",  href: "/admin/pengguna/teknisi", count: Teknisi  ?? 0 },
+        { name: "Owner",    href: "/admin/pengguna/owner",   count: Owner    ?? 0 },
     ];
 
-    // Fungsi handle yang fleksibel mendeteksi segala jenis penamaan ID dari Supabase
     const handleLihatPerangkat = (row) => {
-        const targetId = row.id_user ?? row.id ?? row.user_id ?? row.uid;
-        
+        // id_user adalah field yang benar sesuai Scramble
+        const targetId = row.id_user ?? row.id ?? row.user_id;
+
         if (!targetId) {
-            console.error("Gagal mendeteksi User ID pada data:", row);
-            alert("Gagal memproses data: ID Pengguna tidak ditemukan.");
+            console.error("Gagal mendeteksi User ID:", row);
+            alert("Gagal memproses: ID Pengguna tidak ditemukan.");
             return;
         }
 
@@ -66,14 +64,14 @@ export default function PenggunaTabsUser({
                         </div>
                     </div>
 
-                    {/* WARNING — Tetap di atas Tabs sesuai permintaan */}
+                    {/* WARNING */}
                     <div className="mb-6">
                         <Warning message="Admin tidak memiliki akses untuk menghapus data ini." />
                     </div>
 
-                    {/* TABS & SEARCHBAR */}
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-                        <div className="flex gap-6 border-b border-slate-800 md:border-none">
+                    {/* TABS + SEARCH */}
+                    <div className="flex items-center justify-between border-b border-slate-800 mb-6">
+                        <div className="flex gap-6">
                             {tabs.map((tab, index) => {
                                 const isActive = url === tab.href;
                                 return (
@@ -87,13 +85,9 @@ export default function PenggunaTabsUser({
                                         }`}
                                     >
                                         {tab.name}
-                                        <span
-                                            className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
-                                                isActive
-                                                    ? "bg-white text-black"
-                                                    : "bg-slate-800 text-slate-300"
-                                            }`}
-                                        >
+                                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+                                            isActive ? "bg-white text-black" : "bg-slate-800 text-slate-300"
+                                        }`}>
                                             {tab.count}
                                         </span>
                                     </Link>
@@ -101,12 +95,17 @@ export default function PenggunaTabsUser({
                             })}
                         </div>
 
-                        {/* Implementasi SearchBar */}
-                        <div className="w-full md:w-80">
-                            <SearchBar
-                                value={searchQuery}
-                                onChange={setSearchQuery}
+                        {/* Search */}
+                        <div className="relative mb-3">
+                            <svg xmlns="http://www.w3.org/2000/svg" className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
+                            </svg>
+                            <input
+                                type="text"
                                 placeholder="Cari pelanggan..."
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                className="bg-[#031225] border border-slate-700 rounded-lg pl-9 pr-4 py-2 text-white text-xs placeholder-slate-500 focus:border-[#ee7711] focus:ring-1 focus:ring-[#ee7711] outline-none w-56 transition-colors"
                             />
                         </div>
                     </div>
@@ -116,7 +115,7 @@ export default function PenggunaTabsUser({
                         <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="bg-[#041833]/50">
-                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50 w-16 text-center">
+                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50 w-12 text-center">
                                         NO
                                     </th>
                                     <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50">
@@ -137,42 +136,41 @@ export default function PenggunaTabsUser({
                                 {filteredData.length === 0 ? (
                                     <tr>
                                         <td colSpan={5} className="p-8 text-center text-slate-500 text-sm">
-                                            Tidak ada data pengguna yang ditemukan.
+                                            {search
+                                                ? "Tidak ada pengguna yang cocok."
+                                                : "Tidak ada data pengguna."}
                                         </td>
                                     </tr>
                                 ) : (
                                     filteredData.map((row, index) => {
-                                        // Key react unik menggunakan fallback berlapis
-                                        const rowKey = row.id_user ?? row.id ?? `user-row-${index}`;
-
+                                        const rowKey = row.id_user ?? row.id ?? `row-${index}`;
                                         return (
                                             <tr
                                                 key={rowKey}
                                                 className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors"
                                             >
-                                                {/* Kolom NO Inkrement */}
+                                                {/* No */}
                                                 <td className="p-4 text-center text-slate-500 text-xs font-bold">
                                                     {index + 1}
                                                 </td>
 
-                                                {/* Nama & Email + Gambar Profile */}
+                                                {/* Nama & Email */}
                                                 <td className="p-4 flex items-center gap-4">
-                                                    {row.foto_profil || row.profile_photo_url ? (
+                                                    {/* gambar_profile sesuai field dari Scramble */}
+                                                    {row.gambar_profile ? (
                                                         <img
-                                                            src={row.foto_profil ?? row.profile_photo_url}
-                                                            alt="profile"
-                                                            className="w-9 h-9 rounded-full object-cover border border-slate-700 shadow-md"
+                                                            src={row.gambar_profile}
+                                                            alt={row.nama}
+                                                            className="w-9 h-9 rounded-full object-cover border border-slate-700 shadow-md shrink-0"
                                                         />
                                                     ) : (
-                                                        <div className="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center text-sm text-white font-bold shadow-inner border border-slate-600">
-                                                            {(row.nama ?? row.name ?? "?")
-                                                                .charAt(0)
-                                                                .toUpperCase()}
+                                                        <div className="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center text-sm text-white font-bold shadow-inner border border-slate-600 shrink-0">
+                                                            {(row.nama ?? "?").charAt(0).toUpperCase()}
                                                         </div>
                                                     )}
                                                     <div>
                                                         <p className="text-white font-bold text-sm tracking-wide">
-                                                            {row.nama ?? row.name}
+                                                            {row.nama}
                                                         </p>
                                                         <p className="text-slate-500 text-xs mt-0.5">
                                                             {row.email}
@@ -180,29 +178,30 @@ export default function PenggunaTabsUser({
                                                     </div>
                                                 </td>
 
+                                                {/* Role */}
                                                 <td className="p-4 text-center">
                                                     <span className="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-green-500/10 text-green-400 border border-green-500/20">
-                                                        {row.role ?? row.role_name ?? "USER"}
+                                                        {row.role ?? "USER"}
                                                     </span>
                                                 </td>
 
+                                                {/* Verifikasi — is_verified sesuai Scramble */}
                                                 <td className="p-4 text-center">
                                                     <div className={`flex items-center justify-center gap-2 ${
-                                                        row.verified || row.is_verified
-                                                            ? "text-[#00e676]"
-                                                            : "text-yellow-400"
+                                                        row.is_verified ? "text-[#00e676]" : "text-yellow-400"
                                                     }`}>
                                                         <div className={`w-1.5 h-1.5 rounded-full ${
-                                                            row.verified || row.is_verified
+                                                            row.is_verified
                                                                 ? "bg-[#00e676] shadow-[0_0_8px_rgba(0,230,118,0.6)]"
                                                                 : "bg-yellow-400"
                                                         }`}></div>
                                                         <span className="text-[10px] font-black uppercase tracking-widest">
-                                                            {row.verified || row.is_verified ? "VERIFIED" : "PENDING"}
+                                                            {row.is_verified ? "VERIFIED" : "PENDING"}
                                                         </span>
                                                     </div>
                                                 </td>
 
+                                                {/* Aksi */}
                                                 <td className="p-4 text-right pr-8">
                                                     <button
                                                         onClick={() => handleLihatPerangkat(row)}
