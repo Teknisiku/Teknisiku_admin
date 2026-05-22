@@ -3,15 +3,14 @@ import { Link, router } from "@inertiajs/react";
 import Sidebar from "@/Components/Sidebar";
 
 export default function PenggunaDetailOwner({ owner, error }) {
-
     // Field sesuai Scramble
-    const nama           = owner?.nama          ?? "-";
-    const email          = owner?.email         ?? "-";
-    const no_telp        = owner?.no_telp       ?? "-";
-    const is_verified    = owner?.is_verified   ?? false;
+    const nama = owner?.nama ?? "-";
+    const email = owner?.email ?? "-";
+    const no_telp = owner?.no_telp ?? "-";
+    const is_verified = owner?.is_verified ?? false;
     const gambar_profile = owner?.gambar_profile ?? null;
-    const role           = owner?.role          ?? "owner";
-    const initial        = nama.charAt(0).toUpperCase();
+    const role = owner?.role ?? "owner";
+    const initial = nama.charAt(0).toUpperCase();
 
     // Daftar cabang yang dikelola — dikirim dari controller sebagai cabang_list
     const cabangList = owner?.cabang_list ?? [];
@@ -25,11 +24,24 @@ export default function PenggunaDetailOwner({ owner, error }) {
                     {/* HEADER + TOMBOL KEMBALI */}
                     <div className="flex items-center gap-4 mb-8">
                         <button
-                            onClick={() => router.visit("/admin/pengguna/owner")}
+                            onClick={() =>
+                                router.visit("/admin/pengguna/owner")
+                            }
                             className="flex items-center justify-center w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 transition-colors text-slate-400 hover:text-white shrink-0"
                         >
-                            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                            <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                className="w-4 h-4"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                            >
+                                <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M15 19l-7-7 7-7"
+                                />
                             </svg>
                         </button>
                         <div>
@@ -37,7 +49,8 @@ export default function PenggunaDetailOwner({ owner, error }) {
                                 Detail Owner
                             </h2>
                             <p className="text-slate-400 text-xs mt-1">
-                                Informasi lengkap dan cabang yang dikelola oleh mitra.
+                                Informasi lengkap dan cabang yang dikelola oleh
+                                mitra.
                             </p>
                         </div>
                     </div>
@@ -45,19 +58,30 @@ export default function PenggunaDetailOwner({ owner, error }) {
                     {/* ERROR STATE */}
                     {error && (
                         <div className="mb-6 flex items-center gap-3 bg-red-500/10 border border-red-500/20 rounded-xl px-5 py-4">
-                            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-red-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M12 3a9 9 0 100 18A9 9 0 0012 3z" />
+                            <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                className="w-5 h-5 text-red-400 shrink-0"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                            >
+                                <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M12 9v2m0 4h.01M12 3a9 9 0 100 18A9 9 0 0012 3z"
+                                />
                             </svg>
-                            <p className="text-red-400 text-sm font-bold">{error}</p>
+                            <p className="text-red-400 text-sm font-bold">
+                                {error}
+                            </p>
                         </div>
                     )}
 
                     {!error && (
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
                             {/* ── KOLOM KIRI ── */}
                             <div className="lg:col-span-1 space-y-6">
-
                                 {/* Card Profil */}
                                 <div className="bg-[#031225] border border-slate-800 rounded-xl p-6 flex flex-col items-center text-center">
                                     {gambar_profile ? (
@@ -72,8 +96,12 @@ export default function PenggunaDetailOwner({ owner, error }) {
                                         </div>
                                     )}
 
-                                    <p className="text-white font-black text-lg tracking-wide">{nama}</p>
-                                    <p className="text-slate-500 text-xs mt-1">{email}</p>
+                                    <p className="text-white font-black text-lg tracking-wide">
+                                        {nama}
+                                    </p>
+                                    <p className="text-slate-500 text-xs mt-1">
+                                        {email}
+                                    </p>
 
                                     {/* Badge Role */}
                                     <span className="mt-3 inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-blue-500/10 text-blue-400 border border-blue-500/20">
@@ -81,14 +109,20 @@ export default function PenggunaDetailOwner({ owner, error }) {
                                     </span>
 
                                     {/* Status Verifikasi */}
-                                    <div className={`mt-3 flex items-center gap-2 ${is_verified ? "text-[#00e676]" : "text-yellow-400"}`}>
-                                        <div className={`w-1.5 h-1.5 rounded-full ${
-                                            is_verified
-                                                ? "bg-[#00e676] shadow-[0_0_8px_rgba(0,230,118,0.6)]"
-                                                : "bg-yellow-400"
-                                        }`}></div>
+                                    <div
+                                        className={`mt-3 flex items-center gap-2 ${is_verified ? "text-[#00e676]" : "text-yellow-400"}`}
+                                    >
+                                        <div
+                                            className={`w-1.5 h-1.5 rounded-full ${
+                                                is_verified
+                                                    ? "bg-[#00e676] shadow-[0_0_8px_rgba(0,230,118,0.6)]"
+                                                    : "bg-yellow-400"
+                                            }`}
+                                        ></div>
                                         <span className="text-[10px] font-black uppercase tracking-widest">
-                                            {is_verified ? "VERIFIED" : "PENDING"}
+                                            {is_verified
+                                                ? "VERIFIED"
+                                                : "PENDING"}
                                         </span>
                                     </div>
                                 </div>
@@ -102,25 +136,55 @@ export default function PenggunaDetailOwner({ owner, error }) {
                                         {/* Email */}
                                         <div className="flex items-center gap-3">
                                             <div className="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center shrink-0">
-                                                <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                                <svg
+                                                    xmlns="http://www.w3.org/2000/svg"
+                                                    className="w-3.5 h-3.5 text-slate-400"
+                                                    fill="none"
+                                                    viewBox="0 0 24 24"
+                                                    stroke="currentColor"
+                                                >
+                                                    <path
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                        strokeWidth={2}
+                                                        d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+                                                    />
                                                 </svg>
                                             </div>
                                             <div>
-                                                <p className="text-[10px] text-slate-600 uppercase tracking-wider font-bold">Email</p>
-                                                <p className="text-white text-xs font-bold mt-0.5 break-all">{email}</p>
+                                                <p className="text-[10px] text-slate-600 uppercase tracking-wider font-bold">
+                                                    Email
+                                                </p>
+                                                <p className="text-white text-xs font-bold mt-0.5 break-all">
+                                                    {email}
+                                                </p>
                                             </div>
                                         </div>
                                         {/* Telepon */}
                                         <div className="flex items-center gap-3">
                                             <div className="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center shrink-0">
-                                                <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+                                                <svg
+                                                    xmlns="http://www.w3.org/2000/svg"
+                                                    className="w-3.5 h-3.5 text-slate-400"
+                                                    fill="none"
+                                                    viewBox="0 0 24 24"
+                                                    stroke="currentColor"
+                                                >
+                                                    <path
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                        strokeWidth={2}
+                                                        d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"
+                                                    />
                                                 </svg>
                                             </div>
                                             <div>
-                                                <p className="text-[10px] text-slate-600 uppercase tracking-wider font-bold">No. Telepon</p>
-                                                <p className="text-white text-xs font-bold mt-0.5">{no_telp}</p>
+                                                <p className="text-[10px] text-slate-600 uppercase tracking-wider font-bold">
+                                                    No. Telepon
+                                                </p>
+                                                <p className="text-white text-xs font-bold mt-0.5">
+                                                    {no_telp}
+                                                </p>
                                             </div>
                                         </div>
                                     </div>
@@ -129,7 +193,6 @@ export default function PenggunaDetailOwner({ owner, error }) {
 
                             {/* ── KOLOM KANAN ── */}
                             <div className="lg:col-span-2 space-y-6">
-
                                 {/* Card Daftar Cabang */}
                                 <div className="bg-[#031225] border border-slate-800 rounded-xl p-5">
                                     <div className="flex items-center justify-between mb-4">
@@ -141,72 +204,95 @@ export default function PenggunaDetailOwner({ owner, error }) {
                                         </span>
                                     </div>
 
-                                    {cabangList.length > 0 ? (
-                                        <div className="space-y-3">
-                                            {cabangList.map((cabang, index) => (
-                                                <div
-                                                    key={cabang.id ?? index}
-                                                    className="bg-[#041833] border border-slate-800 rounded-xl p-4 hover:border-slate-700 transition-colors"
-                                                >
+                                    {cabangList.map((cabang, index) => (
+                                        <div
+                                            key={cabang.id ?? index}
+                                            className="bg-[#041833] border border-slate-800 rounded-xl p-4 my-4 hover:border-slate-700 transition-colors"
+                                        >
+                                            <div className="flex flex-col sm:flex-row gap-4 ">
+                                                {/* ── CONTAINER GAMBAR CABANG ── */}
+                                                <div className="w-full sm:w-32 h-24 shrink-0 rounded-lg overflow-hidden border border-slate-700/50 bg-slate-900 shadow-inner">
+                                                    {cabang.gambar ? (
+                                                        <img
+                                                            src={
+                                                                cabang.gambar
+                                                            }
+                                                            alt={
+                                                                cabang.nama_cabang
+                                                            }
+                                                            className="w-full h-full object-cover"
+                                                        />
+                                                    ) : (
+                                                        <div className="w-full h-full flex flex-col items-center justify-center bg-slate-800/30">
+                                                            <svg
+                                                                xmlns="http://www.w3.org/2000/svg"
+                                                                className="w-8 h-8 text-slate-700"
+                                                                fill="none"
+                                                                viewBox="0 0 24 24"
+                                                                stroke="currentColor"
+                                                            >
+                                                                <path
+                                                                    strokeLinecap="round"
+                                                                    strokeLinejoin="round"
+                                                                    strokeWidth={
+                                                                        1.5
+                                                                    }
+                                                                    d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
+                                                                />
+                                                            </svg>
+                                                            <span className="text-[7px] text-slate-600 font-black uppercase mt-1">
+                                                                No Image
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                {/* ── DETAIL INFORMASI (KANAN) ── */}
+                                                <div className="flex-1">
                                                     <div className="grid grid-cols-2 gap-3">
                                                         {/* Nama Cabang */}
                                                         <div>
-                                                            <p className="text-[10px] text-slate-600 uppercase tracking-wider font-bold">Nama Cabang</p>
+                                                            <p className="text-[10px] text-slate-600 uppercase tracking-wider font-bold">
+                                                                Nama Cabang
+                                                            </p>
                                                             <p className="text-white text-sm font-bold mt-1">
-                                                                {cabang.nama_cabang ?? cabang.nama ?? "—"}
+                                                                {cabang.nama_cabang ??
+                                                                    cabang.nama ??
+                                                                    "—"}
                                                             </p>
                                                         </div>
                                                         {/* Telepon */}
                                                         <div>
-                                                            <p className="text-[10px] text-slate-600 uppercase tracking-wider font-bold">Telepon</p>
+                                                            <p className="text-[10px] text-slate-600 uppercase tracking-wider font-bold">
+                                                                Telepon
+                                                            </p>
                                                             <p className="text-slate-300 text-xs font-bold mt-1">
-                                                                {cabang.no_telp_cabang ?? "—"}
+                                                                {cabang.no_telp_cabang ??
+                                                                    "—"}
                                                             </p>
                                                         </div>
                                                         {/* Alamat */}
                                                         {cabang.alamat_lengkap && (
                                                             <div className="col-span-2">
-                                                                <p className="text-[10px] text-slate-600 uppercase tracking-wider font-bold">Alamat</p>
-                                                                <p className="text-slate-400 text-xs mt-1 leading-relaxed">
-                                                                    {cabang.alamat_lengkap}
+                                                                <p className="text-[10px] text-slate-600 uppercase tracking-wider font-bold">
+                                                                    Alamat
+                                                                </p>
+                                                                <p className="text-slate-400 text-xs mt-1 leading-relaxed line-clamp-2">
+                                                                    {
+                                                                        cabang.alamat_lengkap
+                                                                    }
                                                                 </p>
                                                             </div>
                                                         )}
                                                     </div>
 
                                                     {/* Tombol ke manajemen toko */}
-                                                    {cabang.id_toko && (
-                                                        <div className="mt-3 pt-3 border-t border-slate-800 flex justify-end">
-                                                            <Link
-                                                                href={`/admin/daftartoko`}
-                                                                className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-[#ee7711] hover:text-orange-300 transition-colors"
-                                                            >
-                                                                <span>Lihat Toko Induk</span>
-                                                                <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                                                                </svg>
-                                                            </Link>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            ))}
-                                        </div>
-                                    ) : (
-                                        /* Empty State */
-                                        <div className="flex flex-col items-center justify-center py-14 text-center">
-                                            <div className="w-12 h-12 bg-slate-800 rounded-xl flex items-center justify-center mb-4">
-                                                <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                                                </svg>
-                                            </div>
-                                            <p className="text-white font-black text-sm">Belum Ada Cabang</p>
-                                            <p className="text-slate-500 text-xs mt-1 max-w-xs">
-                                                Owner ini belum memiliki cabang yang terdaftar dalam sistem.
-                                            </p>
-                                        </div>
-                                    )}
-                                </div>
 
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
                             </div>
                         </div>
                     )}

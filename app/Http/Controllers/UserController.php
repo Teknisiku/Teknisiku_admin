@@ -137,10 +137,6 @@ class UserController extends Controller
             'sample'      => array_slice($finalUsers, 0, 1),
         ]);
 
-        // if ($role === 'teknisi' || $role === 'owner') {
-        //     dd($finalUsers);
-        // }
-
         return Inertia::render($componentName, [
             'user'             => $currentUser,
             'Admin'            => $adminCount,
