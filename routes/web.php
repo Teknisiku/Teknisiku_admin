@@ -33,21 +33,25 @@ Route::middleware(['admin.only'])
         Route::get('/pengguna/teknisi', [UserController::class, 'indexTeknisi'])->name('pengguna.teknisi');
         Route::get('/pengguna/owner',   [UserController::class, 'indexOwner'])  ->name('pengguna.owner');
 
-        // ====== DETAIL PERANGKAT USER TERTENTU ======
-        // Dipanggil saat admin klik "Lihat Perangkat" di daftar pengguna
-        // URL asli yang diakses frontend: /admin/pengguna/user/{userId}/perangkat
+        // ====== DETAIL PERANGKAT MILIK USER ======
         Route::get('/pengguna/user/{userId}/perangkat', [DeviceController::class, 'devicesByUser'])
             ->name('pengguna.user.perangkat');
 
+        // ====== DETAIL TEKNISI ======
+        Route::get('/pengguna/teknisi/{userId}/detail', [UserController::class, 'detailTeknisi'])
+            ->name('pengguna.teknisi.detail');
+
+        // ====== DETAIL OWNER ======
+        Route::get('/pengguna/owner/{ownerId}/detail', [UserController::class, 'detailOwner'])
+            ->name('pengguna.owner.detail');
+
         // ====== MANAJEMEN TOKO & PENGAJUAN ======
-        // Halaman Pengajuan Toko
         Route::get('/pengajuan', function () {
             return Inertia::render('pengajuan', [
                 'user' => session('admin'),
             ]);
         })->name('pengajuan');
 
-        // Halaman Daftar Toko
         Route::get('/daftartoko', function () {
             return Inertia::render('daftartoko', [
                 'user' => session('admin'),
@@ -55,15 +59,13 @@ Route::middleware(['admin.only'])
         })->name('daftartoko');
 
         // ====== PENGATURAN & PROFIL ADMIN ======
-        // Halaman Pengaturan
         Route::get('/pengaturan', function () {
             return Inertia::render('pengaturan', [
                 'user' => session('admin'),
             ]);
         })->name('pengaturan');
 
-        // Fitur Update Akun / Profil Admin
-        Route::post('/update-profile',          [UserController::class, 'updateProfile'])->name('profile.update');
-        Route::post('/delete-profile-picture',  [UserController::class, 'deleteProfilePicture'])->name('profile.delete-picture');
-        Route::post('/change-password',         [UserController::class, 'changePassword'])->name('profile.change-password');
+        Route::post('/update-profile',         [UserController::class, 'updateProfile'])       ->name('profile.update');
+        Route::post('/delete-profile-picture', [UserController::class, 'deleteProfilePicture'])->name('profile.delete-picture');
+        Route::post('/change-password',        [UserController::class, 'changePassword'])       ->name('profile.change-password');
     });
