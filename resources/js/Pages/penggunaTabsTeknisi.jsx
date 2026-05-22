@@ -17,7 +17,7 @@ export default function PenggunaTabsTeknisi({
 
     const filtered = useMemo(() => {
         return displayData.filter((row) => {
-            const nama  = (row.nama ?? "").toLowerCase();
+            const nama = (row.nama ?? "").toLowerCase();
             const email = (row.email ?? "").toLowerCase();
             return (
                 nama.includes(search.toLowerCase()) ||
@@ -27,10 +27,18 @@ export default function PenggunaTabsTeknisi({
     }, [displayData, search]);
 
     const tabs = [
-        { name: "Admin",    href: "/admin/pengguna/admin",   count: Admin    ?? 0 },
-        { name: "Pengguna", href: "/admin/pengguna/user",    count: Pengguna ?? 0 },
-        { name: "Teknisi",  href: "/admin/pengguna/teknisi", count: Teknisi  ?? 0 },
-        { name: "Owner",    href: "/admin/pengguna/owner",   count: Owner    ?? 0 },
+        { name: "Admin", href: "/admin/pengguna/admin", count: Admin ?? 0 },
+        {
+            name: "Pengguna",
+            href: "/admin/pengguna/user",
+            count: Pengguna ?? 0,
+        },
+        {
+            name: "Teknisi",
+            href: "/admin/pengguna/teknisi",
+            count: Teknisi ?? 0,
+        },
+        { name: "Owner", href: "/admin/pengguna/owner", count: Owner ?? 0 },
     ];
 
     const handleDetail = (row) => {
@@ -59,7 +67,8 @@ export default function PenggunaTabsTeknisi({
                                 Manajemen Pengguna Admin
                             </h2>
                             <p className="text-slate-400 text-xs mt-1">
-                                Kelola seluruh akun pelanggan dan teknisi dalam sistem.
+                                Kelola seluruh akun pelanggan dan teknisi dalam
+                                sistem.
                             </p>
                         </div>
                     </div>
@@ -85,9 +94,13 @@ export default function PenggunaTabsTeknisi({
                                         }`}
                                     >
                                         {tab.name}
-                                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
-                                            isActive ? "bg-white text-black" : "bg-slate-800 text-slate-300"
-                                        }`}>
+                                        <span
+                                            className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+                                                isActive
+                                                    ? "bg-white text-black"
+                                                    : "bg-slate-800 text-slate-300"
+                                            }`}
+                                        >
                                             {tab.count}
                                         </span>
                                     </Link>
@@ -97,8 +110,19 @@ export default function PenggunaTabsTeknisi({
 
                         {/* Search */}
                         <div className="relative mb-3">
-                            <svg xmlns="http://www.w3.org/2000/svg" className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
+                            <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                            >
+                                <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"
+                                />
                             </svg>
                             <input
                                 type="text"
@@ -138,7 +162,10 @@ export default function PenggunaTabsTeknisi({
                             <tbody>
                                 {filtered.length === 0 ? (
                                     <tr>
-                                        <td colSpan={6} className="p-8 text-center text-slate-500 text-sm">
+                                        <td
+                                            colSpan={6}
+                                            className="p-8 text-center text-slate-500 text-sm"
+                                        >
                                             {search
                                                 ? "Tidak ada teknisi yang cocok."
                                                 : "Tidak ada data teknisi."}
@@ -146,7 +173,10 @@ export default function PenggunaTabsTeknisi({
                                     </tr>
                                 ) : (
                                     filtered.map((row, index) => {
-                                        const rowKey = row.id_user ?? row.id ?? `row-${index}`;
+                                        const rowKey =
+                                            row.id_user ??
+                                            row.id ??
+                                            `row-${index}`;
                                         return (
                                             <tr
                                                 key={rowKey}
@@ -163,13 +193,20 @@ export default function PenggunaTabsTeknisi({
                                                         {/* gambar_profile sesuai field Scramble */}
                                                         {row.gambar_profile ? (
                                                             <img
-                                                                src={row.gambar_profile}
+                                                                src={
+                                                                    row.gambar_profile
+                                                                }
                                                                 alt={row.nama}
                                                                 className="w-9 h-9 rounded-full object-cover border border-slate-700 shadow-md shrink-0"
                                                             />
                                                         ) : (
                                                             <div className="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center text-sm text-white font-bold shadow-inner border border-slate-600 shrink-0">
-                                                                {(row.nama ?? "?").charAt(0).toUpperCase()}
+                                                                {(
+                                                                    row.nama ??
+                                                                    "?"
+                                                                )
+                                                                    .charAt(0)
+                                                                    .toUpperCase()}
                                                             </div>
                                                         )}
                                                         <div>
@@ -192,38 +229,60 @@ export default function PenggunaTabsTeknisi({
 
                                                 {/* Cabang & Owner */}
                                                 <td className="p-4 text-center">
-                                                    {row.nama_cabang || row.owner_nama ? (
+                                                    {/* Cek apakah ada objek teknisi atau data langsung di row */}
+                                                    {row.cabang ||
+                                                    row.nama_cabang ||
+                                                    row.teknisi?.cabang ? (
                                                         <div className="space-y-1">
-                                                            {row.nama_cabang && (
-                                                                <p className="text-white text-xs font-bold">
-                                                                    {row.nama_cabang}
-                                                                </p>
-                                                            )}
-                                                            {row.owner_nama && (
+                                                            <p className="text-white text-xs font-bold">
+                                                                {row.nama_cabang ||
+                                                                    row.cabang
+                                                                        ?.nama_cabang ||
+                                                                    row.teknisi
+                                                                        ?.cabang
+                                                                        ?.nama_cabang}
+                                                            </p>
+                                                            {(row.owner_nama ||
+                                                                row.cabang
+                                                                    ?.owner
+                                                                    ?.nama) && (
                                                                 <p className="text-slate-500 text-[10px]">
-                                                                    Owner: {row.owner_nama}
+                                                                    Owner:{" "}
+                                                                    {row.owner_nama ||
+                                                                        row
+                                                                            .cabang
+                                                                            ?.owner
+                                                                            ?.nama}
                                                                 </p>
                                                             )}
                                                         </div>
                                                     ) : (
-                                                        <span className="text-slate-600 text-xs">—</span>
+                                                        <span className="text-slate-600 text-xs">
+                                                            —
+                                                        </span>
                                                     )}
                                                 </td>
 
                                                 {/* Verifikasi — is_verified sesuai Scramble */}
                                                 <td className="p-4 text-center">
-                                                    <div className={`flex items-center justify-center gap-2 ${
-                                                        row.is_verified
-                                                            ? "text-[#00e676]"
-                                                            : "text-yellow-400"
-                                                    }`}>
-                                                        <div className={`w-1.5 h-1.5 rounded-full ${
+                                                    <div
+                                                        className={`flex items-center justify-center gap-2 ${
                                                             row.is_verified
-                                                                ? "bg-[#00e676] shadow-[0_0_8px_rgba(0,230,118,0.6)]"
-                                                                : "bg-yellow-400"
-                                                        }`}></div>
+                                                                ? "text-[#00e676]"
+                                                                : "text-yellow-400"
+                                                        }`}
+                                                    >
+                                                        <div
+                                                            className={`w-1.5 h-1.5 rounded-full ${
+                                                                row.is_verified
+                                                                    ? "bg-[#00e676] shadow-[0_0_8px_rgba(0,230,118,0.6)]"
+                                                                    : "bg-yellow-400"
+                                                            }`}
+                                                        ></div>
                                                         <span className="text-[10px] font-black uppercase tracking-widest">
-                                                            {row.is_verified ? "VERIFIED" : "PENDING"}
+                                                            {row.is_verified
+                                                                ? "VERIFIED"
+                                                                : "PENDING"}
                                                         </span>
                                                     </div>
                                                 </td>
@@ -231,7 +290,9 @@ export default function PenggunaTabsTeknisi({
                                                 {/* Aksi */}
                                                 <td className="p-4 text-right pr-8">
                                                     <button
-                                                        onClick={() => handleDetail(row)}
+                                                        onClick={() =>
+                                                            handleDetail(row)
+                                                        }
                                                         className="text-[#ee7711] hover:text-orange-300 text-[11px] font-black transition-colors uppercase tracking-widest"
                                                     >
                                                         DETAIL

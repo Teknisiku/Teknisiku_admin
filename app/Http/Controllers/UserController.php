@@ -93,11 +93,39 @@ class UserController extends Controller
             return 0;
         });
 
-        // Tambahkan flag is_self & pastikan semua item array
+        // Tambahkan flag is_self & pastikan semua item array + FLATTEN DATA TEKNISI
         $finalUsers = array_map(function ($u) use ($currentId, $toArray) {
             $u    = $toArray($u);
             $uId  = $u['id_user'] ?? $u['id'] ?? null;
             $u['is_self'] = !empty($currentId) && ($uId == $currentId);
+
+            // Jika dia teknisi, tarik info cabang & owner ke top-level (untuk kemudahan di React)
+            if (!empty($u['teknisi']) && is_array($u['teknisi'])) {
+                // Supabase JOIN menghasilkan array, ambil indeks 0
+                $tech = $u['teknisi'][0] ?? null;
+                if ($tech) {
+                    $u['nama_cabang'] = $tech['cabang']['nama_cabang'] ?? null;
+
+                    // Ambil nama owner dari relasi nested
+                    $u['owner_nama']  = $tech['cabang']['owner']['nama'] ?? null;
+
+                    // Fallback jika frontend butuh objek aslinya
+                    $u['teknisi_data'] = $tech;
+                }
+            }
+
+            // Jika dia owner, tarik info cabang yang dikelola
+            if (!empty($u['managed_cabang']) && is_array($u['managed_cabang'])) {
+                $u['daftar_cabang'] = array_map(function($c) {
+                    return $c['nama_cabang'] ?? null;
+                }, $u['managed_cabang']);
+
+                // Fallback nama_cabang single jika hanya ada 1
+                if (count($u['managed_cabang']) === 1) {
+                    $u['nama_cabang'] = $u['managed_cabang'][0]['nama_cabang'] ?? null;
+                }
+            }
+
             return $u;
         }, array_values($filteredUsers));
 
@@ -108,6 +136,10 @@ class UserController extends Controller
             'totalFilter' => count($finalUsers),
             'sample'      => array_slice($finalUsers, 0, 1),
         ]);
+
+        // if ($role === 'teknisi' || $role === 'owner') {
+        //     dd($finalUsers);
+        // }
 
         return Inertia::render($componentName, [
             'user'             => $currentUser,
