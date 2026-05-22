@@ -55,7 +55,7 @@ class DeviceController extends Controller
     public function allDevices()
     {
         $token = session('access_token');
-        
+
         try {
             $response = Http::withToken($token)->get("{$this->gatewayUrl}/all");
             return response()->json($response->json(), $response->status());
@@ -104,27 +104,19 @@ class DeviceController extends Controller
             }
 
             $raw = $response->json();
-            
-            // PENGAMAN 3: Ekstraksi data secara berlapis agar adaptif dengan format json Express
-            if (isset($raw['data'])) {
-                $devices = $raw['data'];
-            } elseif (isset($raw['perangkat'])) {
-                $devices = $raw['perangkat'];
-            } else {
-                $devices = $raw;
-            }
 
-            // Validasi filter tambahan: Jika Express mengirim respon sukses namun berformat object error atau bukan list array
-            if (!is_array($devices) || (isset($devices['status']) && $devices['status'] === 'error')) {
-                $devices = [];
-            }
+            // Ekstraksi data adaptif
+            $targetUser = $raw['user'] ?? null;
+            $devices    = $raw['devices'] ?? (is_array($raw) && !isset($raw['user']) ? $raw : []);
+            // dd($targetUser, $devices);
 
-            // Kembalikan ke halaman React penggunaPerangkat (huruf p kecil di awal sesuai file Anda)
+            // Kembalikan ke halaman React penggunaPerangkat
             return Inertia::render('penggunaPerangkat', [
-                'user'    => session('admin'),
-                'devices' => $devices,
-                'userId'  => $userId,
-                'error'   => null,
+                'user'       => session('admin'),  // Sidebar butuh key 'user'
+                'targetUser' => $targetUser,       // User pemilik perangkat
+                'devices'    => $devices,
+                'userId'     => $userId,
+                'error'      => null,
             ]);
 
         } catch (\Exception $e) {
@@ -193,7 +185,7 @@ class DeviceController extends Controller
         ]);
 
         $token = session('access_token') ?? $request->bearerToken();
-        
+
         try {
             $api = Http::asMultipart()->withToken($token);
 
@@ -225,7 +217,7 @@ class DeviceController extends Controller
     public function destroy($id)
     {
         $token = session('access_token');
-        
+
         try {
             $response = Http::withToken($token)->delete("{$this->gatewayUrl}/{$id}");
             return response()->json($response->json(), $response->status());

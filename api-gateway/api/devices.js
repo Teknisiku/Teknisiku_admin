@@ -5,6 +5,11 @@ const multer = require("multer");
 
 const supabase = createClient(
     process.env.SUPABASE_URL,
+    process.env.SUPABASE_ANON_KEY,
+);
+
+const supabaseAdmin = createClient(
+    process.env.SUPABASE_URL,
     process.env.SUPABASE_SERVICE_ROLE_KEY,
 );
 
@@ -20,8 +25,8 @@ const isAdmin = async (req, res, next) => {
             return res.status(401).json({ message: "Token tidak valid" });
         }
 
-        // Ambil role langsung dari tabel public.pengguna
-        const { data: pengguna, error } = await supabase
+        // Ambil role langsung dari tabel public.pengguna (Pakai Admin agar tembus RLS)
+        const { data: pengguna, error } = await supabaseAdmin
             .from("pengguna")
             .select("role")
             .eq("id_user", req.user.id) // id didapat dari middleware auth (JWT)
@@ -59,22 +64,42 @@ router.get("/user/:userId", isAdmin, async (req, res) => {
     try {
         const { userId } = req.params;
 
-        console.log(`[Express] Admin memanggil perangkat milik User ID: ${userId}`);
+        console.log(`\n[Express] === GET DEVICES BY USER (ADMIN MODE) ===`);
+        console.log(`[Express] Target User ID: ${userId}`);
 
-        const { data, error } = await supabase
+        // 1. Ambil data perangkat (Gunakan supabaseAdmin agar tembus RLS)
+        const { data: devices, error: deviceError } = await supabaseAdmin
             .from("perangkat")
             .select("*")
-            .eq("id_user", userId); // Mencari perangkat berdasarkan pemiliknya
+            .eq("id_user", userId);
 
-        if (error) {
-            throw error;
+        if (deviceError) {
+            console.error(`[Express] DB Error (perangkat):`, deviceError.message);
+            throw deviceError;
         }
 
-        // Kembalikan data berupa array (jika null, balikkan array kosong)
-        res.json(data || []);
+        // 2. Ambil data profil user (Gunakan supabaseAdmin agar tembus RLS)
+        const { data: userProfile, error: userError } = await supabaseAdmin
+            .from("pengguna")
+            .select("*")
+            .eq("id_user", userId)
+            .single();
+
+        if (userError) {
+            console.error(`[Express] DB Error (pengguna):`, userError.message);
+            // Jangan throw jika hanya profil yang gagal, biarkan devices tetap terkirim
+        }
+
+        console.log(`[Express] Success: Found ${devices?.length || 0} devices for user ${userProfile?.nama || userId}`);
+
+        // Kembalikan objek gabungan
+        res.json({
+            user: userProfile || null,
+            devices: devices || []
+        });
     } catch (err) {
         console.error("[Express Error GET by User]:", err.message);
-        res.status(400).json({ error: err.message });
+        res.status(500).json({ error: err.message });
     }
 });
 
