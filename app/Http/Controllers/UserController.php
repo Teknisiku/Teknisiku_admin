@@ -36,7 +36,6 @@ class UserController extends Controller
             return back()->withErrors(['message' => 'Gagal mengambil daftar pengguna dari API Gateway.']);
         }
 
-        // Coba ambil dari ['data'] dulu, fallback ke root array
         $raw      = $response->json();
         $allUsers = $raw['data'] ?? (is_array($raw) ? $raw : []);
 
@@ -51,9 +50,11 @@ class UserController extends Controller
             ? json_decode(json_encode($val), true)
             : (is_array($val) ? $val : []);
 
-        // FIX: session('admin') = $data['user'] langsung dari AuthController
+        // Ambil current user dari session
         $currentUser = $toArray(session('admin'));
-        $currentId   = $currentUser['id'] ?? null;
+
+        // Gunakan id_user sesuai field Scramble, fallback ke id
+        $currentId = $currentUser['id_user'] ?? $currentUser['id'] ?? null;
 
         \Log::info('DEBUG currentUser', [
             'currentId'   => $currentId,
@@ -85,8 +86,8 @@ class UserController extends Controller
         // Paksa akun sendiri ke baris pertama
         usort($filteredUsers, function ($a, $b) use ($currentId, $toArray) {
             if (empty($currentId)) return 0;
-            $aId = $toArray($a)['id'] ?? null;
-            $bId = $toArray($b)['id'] ?? null;
+            $aId = $toArray($a)['id_user'] ?? $toArray($a)['id'] ?? null;
+            $bId = $toArray($b)['id_user'] ?? $toArray($b)['id'] ?? null;
             if ($aId == $currentId) return -1;
             if ($bId == $currentId) return 1;
             return 0;
@@ -94,8 +95,9 @@ class UserController extends Controller
 
         // Tambahkan flag is_self & pastikan semua item array
         $finalUsers = array_map(function ($u) use ($currentId, $toArray) {
-            $u            = $toArray($u);
-            $u['is_self'] = !empty($currentId) && (($u['id'] ?? null) == $currentId);
+            $u    = $toArray($u);
+            $uId  = $u['id_user'] ?? $u['id'] ?? null;
+            $u['is_self'] = !empty($currentId) && ($uId == $currentId);
             return $u;
         }, array_values($filteredUsers));
 
@@ -118,9 +120,9 @@ class UserController extends Controller
     }
 
     /**
-     * Halaman Detail Teknisi (dokumen profesional + relasi cabang & owner)
+     * Halaman Detail Teknisi
      */
-    public function detailTeknisi($teknisiId)
+    public function detailTeknisi($userId)
     {
         $token   = session('access_token');
         $baseUrl = 'http://localhost:3000/api';
@@ -128,19 +130,19 @@ class UserController extends Controller
         try {
             $teknisiRes = Http::withToken($token)
                 ->timeout(10)
-                ->get("{$baseUrl}/user/{$teknisiId}");
+                ->get("{$baseUrl}/teknisi/user/{$userId}");
 
             \Log::info('DEBUG detailTeknisi response', [
-                'teknisiId' => $teknisiId,
-                'status'    => $teknisiRes->status(),
-                'body'      => $teknisiRes->json(),
+                'userId' => $userId,
+                'status' => $teknisiRes->status(),
+                'body'   => $teknisiRes->json(),
             ]);
 
             if ($teknisiRes->failed()) {
                 return Inertia::render('penggunaDetailTeknisi', [
                     'user'    => session('admin'),
                     'teknisi' => [],
-                    'error'   => 'Gagal memuat data teknisi.',
+                    'error'   => 'Gagal memuat dokumen legalitas teknisi.',
                 ]);
             }
 
@@ -161,58 +163,65 @@ class UserController extends Controller
             return Inertia::render('penggunaDetailTeknisi', [
                 'user'    => session('admin'),
                 'teknisi' => [],
-                'error'   => 'Gateway tidak merespon.',
+                'error'   => 'Gateway Teknisi tidak merespon.',
             ]);
         }
     }
 
     /**
-     * Halaman Detail Owner (dokumen perizinan + relasi cabang & toko induk)
+     * Halaman Detail Owner
+     * ✅ FIX: Tidak lagi fetch ke Express karena tidak ada endpoint GET user by ID
+     * Data owner dikirim dari frontend via query string ownerJson
      */
-    public function detailOwner($ownerId)
+    public function detailOwner(Request $request, $ownerId)
     {
-        $token   = session('access_token');
-        $baseUrl = 'http://localhost:3000/api';
+        // Ambil data owner dari query string yang dikirim frontend
+        $ownerJson = $request->query('ownerJson');
+        $owner     = [];
+
+        if ($ownerJson) {
+            $decoded = json_decode($ownerJson, true);
+            $owner   = is_array($decoded) ? $decoded : [];
+        }
+
+        \Log::info('DEBUG detailOwner', [
+            'ownerId' => $ownerId,
+            'owner'   => $owner,
+        ]);
+
+        // Coba ambil daftar cabang owner (tidak masalah jika gagal)
+        $token      = session('access_token');
+        $baseUrl    = 'http://localhost:3000/api';
+        $cabangList = [];
 
         try {
-            $ownerRes = Http::withToken($token)
-                ->timeout(10)
-                ->get("{$baseUrl}/user/{$ownerId}");
+            $cabangRes = Http::withToken($token)
+                ->timeout(5)
+                ->get("{$baseUrl}/cabang/owner/{$ownerId}");
 
-            \Log::info('DEBUG detailOwner response', [
-                'ownerId' => $ownerId,
-                'status'  => $ownerRes->status(),
-                'body'    => $ownerRes->json(),
-            ]);
-
-            if ($ownerRes->failed()) {
-                return Inertia::render('penggunaDetailOwner', [
-                    'user'  => session('admin'),
-                    'owner' => [],
-                    'error' => 'Gagal memuat data owner.',
-                ]);
+            if ($cabangRes->successful()) {
+                $cabangRaw  = $cabangRes->json();
+                $cabangList = $cabangRaw['data'] ?? (is_array($cabangRaw) ? $cabangRaw : []);
             }
 
-            $raw   = $ownerRes->json();
-            $owner = $raw['data'] ?? (is_array($raw) ? $raw : []);
-
-            return Inertia::render('penggunaDetailOwner', [
-                'user'  => session('admin'),
-                'owner' => $owner,
-                'error' => null,
+            \Log::info('DEBUG detailOwner cabang', [
+                'ownerId'     => $ownerId,
+                'cabangCount' => count($cabangList),
             ]);
 
         } catch (\Exception $e) {
-            \Log::error('UserController detailOwner Exception', [
+            \Log::warning('Endpoint cabang tidak tersedia', [
                 'message' => $e->getMessage(),
             ]);
-
-            return Inertia::render('penggunaDetailOwner', [
-                'user'  => session('admin'),
-                'owner' => [],
-                'error' => 'Gateway tidak merespon.',
-            ]);
         }
+
+        $owner['cabang_list'] = is_array($cabangList) ? $cabangList : [];
+
+        return Inertia::render('penggunaDetailOwner', [
+            'user'  => session('admin'),
+            'owner' => $owner,
+            'error' => empty($owner) ? 'Data owner tidak ditemukan.' : null,
+        ]);
     }
 
     public function getProfiles(Request $request)
