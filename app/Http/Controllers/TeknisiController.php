@@ -27,7 +27,7 @@ class TeknisiController extends Controller
 
         $api = Http::withToken($token);
 
-        // 2. Lampirkan semua file (Sekarang Sertifikat juga wajib)
+        // 2. Lampirkan semua file (Sekrawang Sertifikat juga wajib)
         $api->attach('ijazah', file_get_contents($request->file('ijazah')), $request->file('ijazah')->getClientOriginalName());
         $api->attach('ktp', file_get_contents($request->file('ktp')), $request->file('ktp')->getClientOriginalName());
         $api->attach('sertifikat', file_get_contents($request->file('sertifikat')), $request->file('sertifikat')->getClientOriginalName());
@@ -42,12 +42,11 @@ class TeknisiController extends Controller
     }
 
     /**
-     * Ambil data teknisi
-     *
+     * Ambil data teknisi (Berdasarkan ID Teknisi atau Semua)
      */
     public function index($id = null)
     {
-        $token = session('access_token');
+        $token = session('access_token') ?? request()->bearerToken();
         if (!$token) return response()->json(['message' => 'Unauthorized'], 401);
 
         // Jika ada ID, tambahkan ke URL
@@ -56,6 +55,35 @@ class TeknisiController extends Controller
         $response = Http::withToken($token)->get($url);
 
         return response()->json($response->json(), $response->status());
+    }
+
+    /**
+     * ── FUNGSI BARU: AMBIL DETAIL TEKNISI BERDASARKAN ID USER ────────────────
+     * Digunakan oleh Admin untuk melihat berkas & profil lengkap teknisi
+     * * @urlParam userId string uuid Required ID User (UUID). Example: 123e4567-e89b-12d3-a456-426614174000
+     */
+    public function showByUserId($userId)
+    {
+        $token = session('access_token') ?? request()->bearerToken();
+        if (!$token) return response()->json(['message' => 'Unauthorized'], 401);
+
+        try {
+            // Tembak ke endpoint khusus user di Express gateway
+            $response = Http::withToken($token)->get("http://localhost:3000/api/teknisi/user/{$userId}");
+
+            if ($response->failed()) {
+                return response()->json([
+                    'message' => $response->json()['message'] ?? 'Gagal memuat detail teknisi'
+                ], $response->status());
+            }
+
+            return response()->json($response->json(), $response->status());
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Gagal terhubung ke Gateway Teknisi',
+                'error' => $e->getMessage()
+            ], 503);
+        }
     }
 
     /**
@@ -103,7 +131,8 @@ class TeknisiController extends Controller
      */
     public function destroy($id)
     {
-        $token = session('access_token');
+        $token = session('access_token') ?? request()->bearerToken();
+        if (!$token) return response()->json(['message' => 'Unauthorized'], 401);
 
         // Tembak ke Express dengan method DELETE
         $response = Http::withToken($token)
