@@ -12,6 +12,7 @@ const Table = ({ headers, data }) => {
             role: "Admin",
             verified: true,
             initial: "R",
+            isCurrentUser: false,
         },
         {
             nama: "Sendy Si tupai",
@@ -19,6 +20,7 @@ const Table = ({ headers, data }) => {
             role: "Admin",
             verified: true,
             initial: "S",
+            isCurrentUser: false,
         },
     ];
 
@@ -97,12 +99,15 @@ const Table = ({ headers, data }) => {
                             {/* Kolom Aksi */}
                             <td className="p-4 text-center">
                                 <div className="flex justify-center gap-3">
-                                    <button className="text-[#ee7711] hover:text-white text-xs font-bold transition-colors uppercase tracking-tighter">
-                                        Edit
-                                    </button>
-                                    <button className="text-red-500 hover:text-white text-xs font-bold transition-colors uppercase tracking-tighter">
-                                        Hapus
-                                    </button>
+                                    {row.isCurrentUser ? (
+                                        /* Jika ini adalah akun kamu sendiri (Najwa), aksi hapus disembunyikan */
+                                        <span className="text-slate-600 text-xs select-none">-</span>
+                                    ) : (
+                                        /* Jika ini akun admin/user lain, tombol Hapus tetap muncul aktif */
+                                        <button className="text-red-500 hover:text-white text-xs font-bold transition-colors uppercase tracking-tighter">
+                                            Hapus
+                                        </button>
+                                    )}
                                 </div>
                             </td>
                         </tr>

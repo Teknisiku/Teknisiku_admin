@@ -3,21 +3,22 @@
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
-use App\Http\Controllers\DashboardController;
 
+// --- Halaman Utama ---
 Route::get('/', function () {
     return Inertia::render('Welcome');
 });
 
-// --- Route Autentikasi ---
+// --- Rute Autentikasi ---
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-// --- Route Admin ---
-// Digabungkan dalam satu group dengan prefix 'admin' agar rapi dan sesuai dengan Sidebar.jsx
+// --- Rute Khusus Admin ---
 Route::middleware(['admin.only'])
     ->prefix('admin')
     ->name('admin.')
@@ -26,42 +27,45 @@ Route::middleware(['admin.only'])
         // Dashboard Admin
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-        // Daftar Pengguna
-        Route::get('/pengguna/admin', function () {
-            return Inertia::render('penggunaTabsAdmin', [
-                'user' => session('admin'),
-            ]);
-        })->name('/pengguna/admin');
+        // ====== MANAJEMEN PENGGUNA (4 TAB) ======
+        Route::get('/pengguna/admin',   [UserController::class, 'indexAdmin'])  ->name('pengguna.admin');
+        Route::get('/pengguna/user',    [UserController::class, 'indexUser'])   ->name('pengguna.user');
+        Route::get('/pengguna/teknisi', [UserController::class, 'indexTeknisi'])->name('pengguna.teknisi');
+        Route::get('/pengguna/owner',   [UserController::class, 'indexOwner'])  ->name('pengguna.owner');
 
-        Route::get('/pengguna/user', function () {
-            return Inertia::render('penggunaTabsUser', [
-                'user' => session('admin'),
-            ]);
-        })->name('/pengguna/user');
+        // ====== DETAIL PERANGKAT MILIK USER ======
+        Route::get('/pengguna/user/{userId}/perangkat', [DeviceController::class, 'devicesByUser'])
+            ->name('pengguna.user.perangkat');
 
-        // Halaman Pengajuan Toko
+        // ====== DETAIL TEKNISI ======
+        Route::get('/pengguna/teknisi/{userId}/detail', [UserController::class, 'detailTeknisi'])
+            ->name('pengguna.teknisi.detail');
+
+        // ====== DETAIL OWNER ======
+        Route::get('/pengguna/owner/{ownerId}/detail', [UserController::class, 'detailOwner'])
+            ->name('pengguna.owner.detail');
+
+        // ====== MANAJEMEN TOKO & PENGAJUAN ======
         Route::get('/pengajuan', function () {
             return Inertia::render('pengajuan', [
                 'user' => session('admin'),
             ]);
         })->name('pengajuan');
 
-        // Halaman Daftar Toko (DaftarToko)
         Route::get('/daftartoko', function () {
             return Inertia::render('daftartoko', [
                 'user' => session('admin'),
             ]);
         })->name('daftartoko');
 
-        // Halaman Pengaturan
+        // ====== PENGATURAN & PROFIL ADMIN ======
         Route::get('/pengaturan', function () {
             return Inertia::render('pengaturan', [
                 'user' => session('admin'),
             ]);
         })->name('pengaturan');
 
-        // Route untuk menangani update data dari halaman pengaturan
-        Route::post('/update-profile', [UserController::class, 'updateProfile']);
-        Route::post('/delete-profile-picture', [UserController::class, 'deleteProfilePicture']);
-        Route::post('/change-password', [UserController::class, 'changePassword']);
+        Route::post('/update-profile',         [UserController::class, 'updateProfile'])       ->name('profile.update');
+        Route::post('/delete-profile-picture', [UserController::class, 'deleteProfilePicture'])->name('profile.delete-picture');
+        Route::post('/change-password',        [UserController::class, 'changePassword'])       ->name('profile.change-password');
     });

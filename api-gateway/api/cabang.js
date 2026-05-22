@@ -208,4 +208,27 @@ router.delete("/:id", async (req, res) => {
     }
 });
 
+// 5. [GET] List Cabang Berdasarkan Owner
+router.get("/owner/:ownerId", async (req, res) => {
+    try {
+        const { ownerId } = req.params;
+        const { error: authError } = await getAuthUser(req);
+        if (authError) return res.status(401).json({ message: authError });
+
+        const { data, error } = await supabaseAdmin
+            .from("cabang")
+            .select("*")
+            .eq("id_owner", ownerId)
+            .order("created_at", { ascending: false });
+
+        if (error) throw error;
+        res.status(200).json({
+            status: "success",
+            data: data || []
+        });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
 module.exports = router;
