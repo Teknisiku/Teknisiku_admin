@@ -13,54 +13,74 @@ class TokoAdminController extends Controller
         $token = session('access_token');
         $baseUrl = 'http://localhost:3000/api';
 
-        // 1. Ambil data toko dan cabang dari API Express
-        $tokoResponse = Http::withToken($token)->get("$baseUrl/toko");
-        $tokos = $tokoResponse->json() ?? [];
+        try {
+            // 1. Ambil semua data yang dibutuhkan (Toko, Cabang, dan Users)
+            // Kita ambil semua user sekali saja untuk dijadikan "Kamus" di memori
+            $tokoResponse = Http::withToken($token)->get("$baseUrl/toko");
+            $tokos = $tokoResponse->json() ?? [];
 
-        $cabangResponse = Http::withToken($token)->get("$baseUrl/cabang");
-        $cabangs = $cabangResponse->json() ?? [];
+            $cabangResponse = Http::withToken($token)->get("$baseUrl/cabang");
+            $cabangs = $cabangResponse->json() ?? [];
 
-        // 2. Olah data (Mapping) di sisi server Laravel
-        $formattedTokos = array_map(function ($toko) use ($cabangs) {
-            $idTokoUtama = strtolower(trim($toko['id_toko'] ?? ''));
+            $allUsersRes = Http::withToken($token)->get("$baseUrl/user/all");
+            $users = $allUsersRes->json() ?? [];
 
-            // Filter cabang yang cocok dengan id_toko utama
-            $cabangCocok = array_filter($cabangs, function ($c) use ($idTokoUtama) {
-                $idTokoDiCabang = strtolower(trim($c['id_toko'] ?? ''));
-                return $idTokoDiCabang === $idTokoUtama;
-            });
-
-            $jumlahCabang = count($cabangCocok);
-
-            // Ambil nama owner asli dari properti toko atau relasi pengguna
-            $namaOwnerAsli = $toko['nama_owner'] ?? $toko['pengguna']['nama'] ?? '';
-
-            if (empty($namaOwnerAsli) && $jumlahCabang > 0) {
-                // Jika di toko kosong, ambil dari cabang pertama yang cocok
-                $cabangPertama = reset($cabangCocok); 
-                $namaOwnerAsli = $cabangPertama['nama_owner'] ?? $cabangPertama['pengguna']['nama'] ?? $cabangPertama['id_owner'] ?? '';
+            // 2. Buat "User Map" (Kamus) untuk pencarian nama owner yang efisien
+            // Formatnya: ['uuid-user-123' => 'Nama Owner']
+            $userMap = [];
+            foreach ($users as $u) {
+                $id = $u['id_user'] ?? null;
+                if ($id) {
+                    $userMap[$id] = $u['nama'] ?? 'owner';
+                }
+                 // Debug: Pastikan userMap sudah terisi dengan benar sebelum lanjut ke mapping toko
             }
 
-            // Potong string jika berupa UUID panjang agar layout rapi
-            if (empty($namaOwnerAsli)) {
-                $namaOwnerAsli = '-';
-            } elseif (strlen($namaOwnerAsli) > 20 && str_contains($namaOwnerAsli, '-')) {
-                $namaOwnerAsli = 'Owner (' . substr($namaOwnerAsli, 0, 8) . '...)';
-            }
+            // dd($userMap);
 
-            return [
-                'id_toko' => $toko['id_toko'] ?? '',
-                'nama_toko' => $toko['nama_toko'] ?? '',
-                'deskripsi' => $toko['deskripsi'] ?? '',
-                'total_cabang' => $jumlahCabang,
-                'nama_owner_toko' => $namaOwnerAsli,
-            ];
-        }, $tokos);
+            // 3. Olah data (Mapping) Toko
+            $formattedTokos = array_map(function ($toko) use ($cabangs, $userMap) {
+                $idTokoUtama = strtolower(trim($toko['id_toko'] ?? ''));
 
-        // 3. Kirim data toko beserta data USER admin ke Inertia React
-        return Inertia::render('daftartoko', [
-            'user' => session('admin'), // Mengirim session admin agar Sidebar tidak error
-            'daftarToko' => $formattedTokos // Mengirim data toko yang sudah di-mapping
-        ]);
+                // Filter cabang yang memiliki id_toko yang sama
+                $cabangCocok = array_filter($cabangs, function ($c) use ($idTokoUtama) {
+                    return strtolower(trim($c['id_toko'] ?? '')) === $idTokoUtama;
+                });
+
+                $jumlahCabang = count($cabangCocok);
+
+                // Tentukan ID Owner: Prioritas dari data Toko, Fallback ke Cabang pertama
+                $idOwner = $toko['id_owner'] ?? $toko['pengguna']['id'] ?? '';
+
+                if (empty($idOwner) && $jumlahCabang > 0) {
+                    $cabangPertama = reset($cabangCocok);
+                    $idOwner = $cabangPertama['id_owner'] ?? $cabangPertama['pengguna']['id'] ?? '';
+                }
+
+                // Ambil Nama Owner dari kamus userMap berdasarkan ID
+                // Jika tidak ada di kamus, gunakan data nama yang ada di object toko/pengguna
+                $namaOwner = $userMap[$idOwner] ?? ($toko['nama_owner'] ?? $toko['pengguna']['nama'] ?? '-');
+                 // Debug: Pastikan ID Owner dan Nama Owner sudah benar
+                return [
+                    'id_toko'         => $toko['id_toko'] ?? '',
+                    'nama_toko'       => $toko['nama_toko'] ?? '',
+                    'deskripsi'       => $toko['deskripsi'] ?? '',
+                    'total_cabang'    => $jumlahCabang,
+                    'nama_owner_toko' => $namaOwner,
+                    'id_owner_toko'   => $idOwner,
+                    'cabang_list'     => array_values($cabangCocok)// Opsional: kirim daftar cabangnya juga
+
+                ];
+            }, $tokos);
+
+            // 4. Kirim ke View Inertia
+            return Inertia::render('daftartoko', [
+                'user'        => session('admin'),
+                'daftarToko'  => $formattedTokos
+            ]);
+        } catch (\Exception $e) {
+            // Handle jika API mati atau token tidak valid
+            return redirect()->back()->withErrors(['message' => 'Gagal mengambil data dari server API: ' . $e->getMessage()]);
+        }
     }
 }

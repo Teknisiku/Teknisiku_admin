@@ -7,18 +7,19 @@ import Badge from "@/Components/Badge";
 
 export default function Cabang() {
     const { props } = usePage();
-    
+
     // Menangkap data user untuk Sidebar dan daftarToko untuk isi tabel
-    const user = props.user; 
-    const tokos = props.daftarToko || []; 
-    
+    const user = props.user;
+    const tokos = props.daftarToko || [];
+
     const [search, setSearch] = useState('');
 
     // Memfilter data toko berdasarkan pencarian kata kunci nama, deskripsi, atau owner
     const filteredToko = tokos.filter((toko) =>
         (toko.nama_toko || '').toLowerCase().includes(search.toLowerCase()) ||
         (toko.deskripsi || '').toLowerCase().includes(search.toLowerCase()) ||
-        (toko.nama_owner_toko || '').toLowerCase().includes(search.toLowerCase())
+        (toko.nama_owner_toko || '').toLowerCase().includes(search.toLowerCase()) ||
+        (toko.id_owner_toko || '').toLowerCase().includes(search.toLowerCase())
     );
 
     return (
@@ -49,7 +50,7 @@ export default function Cabang() {
                                 placeholder="Cari toko atau owner..."
                             />
                         </div>
-                        
+
                         <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="bg-slate-800/30">
@@ -79,12 +80,19 @@ export default function Cabang() {
                                             </td>
 
                                             {/* Nama Owner */}
-                                            <td className="p-4 text-slate-300 text-sm font-medium">
-                                                {toko.nama_owner_toko}
+                                            <td className="p-4">
+                                                <p className="text-slate-300 font-bold text-sm">
+                                                    {toko.nama_owner_toko}
+                                                </p>
+                                                {toko.id_owner_toko && (
+                                                    <p className="text-slate-500 text-[10px] truncate max-w-[150px]">
+                                                        ID: {toko.id_owner_toko}
+                                                    </p>
+                                                )}
                                             </td>
 
                                             {/* Deskripsi */}
-                                            <td className="p-4 text-slate-400 text-sm max-w-[300px] truncate">
+                                            <td className="p-4 text-slate-400 text-[11px] max-w-[180px] truncate">
                                                 {toko.deskripsi}
                                             </td>
 
@@ -104,7 +112,7 @@ export default function Cabang() {
 
                                             {/* Aksi Detail */}
                                             <td className="p-4 text-center">
-                                                <Link 
+                                                <Link
                                                     href={`/admin/cabangtoko?id_toko=${toko.id_toko}`}
                                                     className="text-[#ee7711] hover:text-white text-xs font-bold transition-colors inline-block"
                                                 >
