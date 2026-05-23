@@ -219,7 +219,7 @@ router.get("/user/:userId", isAdmin, async (req, res) => {
             ijazah: teknisiData.ijazah,
             sertifikat: teknisiData.sertifikat,
             ktp: teknisiData.ktp,
-            
+
             // Menyalin properti dari relasi objek pengguna ke level atas
             nama: teknisiData.pengguna?.nama || "-",
             email: teknisiData.pengguna?.email || "-",
@@ -227,7 +227,7 @@ router.get("/user/:userId", isAdmin, async (req, res) => {
             gambar_profile: teknisiData.pengguna?.gambar_profile || null,
             is_verified: teknisiData.pengguna?.is_verified || false,
             role: teknisiData.pengguna?.role || "teknisi",
-            
+
             // Menjaga objek cabang tetap utuh sesuai bacaan objek di React
             cabang: teknisiData.cabang || null
         };
@@ -244,6 +244,7 @@ router.get("/", async (req, res) => {
     try {
         const { data, error } = await supabaseAdmin.from("teknisi").select(`
                 id_teknisi,
+                id_cabang,
                 deskripsi,
                 ijazah,
                 sertifikat,
