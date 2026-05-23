@@ -31,10 +31,10 @@ Route::middleware(['admin.only'])
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
         // ====== MANAJEMEN PENGGUNA (4 TAB) ======
-        Route::get('/pengguna/admin',   [UserController::class, 'indexAdmin'])  ->name('pengguna.admin');
-        Route::get('/pengguna/user',    [UserController::class, 'indexUser'])   ->name('pengguna.user');
+        Route::get('/pengguna/admin',   [UserController::class, 'indexAdmin'])->name('pengguna.admin');
+        Route::get('/pengguna/user',    [UserController::class, 'indexUser'])->name('pengguna.user');
         Route::get('/pengguna/teknisi', [UserController::class, 'indexTeknisi'])->name('pengguna.teknisi');
-        Route::get('/pengguna/owner',   [UserController::class, 'indexOwner'])  ->name('pengguna.owner');
+        Route::get('/pengguna/owner',   [UserController::class, 'indexOwner'])->name('pengguna.owner');
 
         // ====== DETAIL PERANGKAT MILIK USER ======
         Route::get('/pengguna/user/{userId}/perangkat', [DeviceController::class, 'devicesByUser'])
@@ -88,7 +88,28 @@ Route::middleware(['admin.only'])
         Route::post('/delete-profile-picture', [UserController::class, 'deleteProfilePicture']);
         Route::post('/change-password', [UserController::class, 'changePassword']);
 
+        Route::get('cabangtoko/detail', function () {
+            return Inertia::render('cabangtokodetail', [
+                'cabang' => [
+                    'nama' => "Jakarta Service Center - Tebet",
+                    'id_toko' => '1234567890',
+                    'alamat' => "Jl. Tebet Raya No. 10B, Jakarta Selatan.",
+                    'telepon' => "0812-1122-3344",
+                    'status' => "VERIFIED",
+                    'gambar' => "https://p-id.nownd.com/resource/apple-service-center.jpg", // Ganti URL gambar asli
+                    'teknisi' => [
+                        ['id' => 1, 'nama' => "Budi Santoso", 'email' => "budi@mail.com", 'spesialisasi' => "Smartphone"],
+                        ['id' => 2, 'nama' => "Andi Wijaya", 'email' => "andi@mail.com", 'spesialisasi' => "Laptop & PC"],
+                    ],
+                    'jasa' => [
+                        ['nama' => "Ganti LCD", 'harga' => "Rp 150.000"],
+                        ['nama' => "Install OS", 'harga' => "Rp 200.000"],
+                    ],
+                    'komponen' => [
+                        ['nama' => "LCD iPhone 11", 'stok' => 12],
+                        ['nama' => "SSD 500GB", 'stok' => 5],
+                    ]
+                ]
+            ]);
+        });
     });
-
-
-
