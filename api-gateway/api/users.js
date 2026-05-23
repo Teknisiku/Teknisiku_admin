@@ -244,15 +244,43 @@ router.get("/all", async (req, res) => {
         if (authError || !user)
             return res.status(401).json({ message: "Token Invalid" });
 
-        // TARIK SEMUA DATA TANPA FILTER .eq()
+        // TARIK SEMUA DATA + RELASI TEKNISI (CABANG) + MANAGED CABANG (UNTUK OWNER)
+        // Gunakan !id_user dan !id_owner untuk eksplisit menyebutkan FK mana yang dipakai
         const { data: allUsers, error: dbError } = await supabaseAdmin
             .from("pengguna")
-            .select("*"); // Tidak pakai .eq("id_user", user.id) supaya semua narik
+            .select(`
+                *,
+                teknisi:teknisi!id_user (
+                    id_teknisi,
+                    deskripsi,
+                    id_cabang,
+                    cabang (
+                        id_cabang,
+                        nama_cabang,
+                        id_owner,
+                        owner:pengguna!id_owner (
+                            nama
+                        )
+                    )
+                ),
+                managed_cabang:cabang!id_owner (
+                    id_cabang,
+                    nama_cabang
+                )
+            `);
 
-        if (dbError) throw dbError;
+        if (dbError) {
+            console.error(`[${requestId}] DB JOIN ERROR:`, dbError.message);
+            return res.status(500).json({
+                message: "DB Join Error",
+                error: dbError.message,
+                details: dbError.details,
+                hint: dbError.hint
+            });
+        }
 
         console.log(
-            `[${requestId}] Success: ${allUsers.length} users fetched!`,
+            `[${requestId}] Success: ${allUsers.length} users fetched (with relations)!`,
         );
         return res.json(allUsers);
     } catch (error) {

@@ -27,7 +27,9 @@ export default function Sidebar() {
     const isActive = (path) => url === path || url.startsWith(`${path}/`);
 
     return (
-        <> {/* Ditambahkan fragment pembuka karena ada dua elemen tingkat atas (aside & overlay) */}
+        <>
+            {" "}
+            {/* Ditambahkan fragment pembuka karena ada dua elemen tingkat atas (aside & overlay) */}
             <aside className="w-64 bg-[#031225] border-r border-slate-800 flex flex-col h-screen sticky top-0 font-sans shadow-2xl z-50">
                 {/* Logo Section */}
                 <div className="p-8 mb-4 flex items-center gap-3">
@@ -66,7 +68,9 @@ export default function Sidebar() {
                             />
                             <span className="text-sm">Dashboard</span>
                         </div>
-                        {isActive("/admin/dashboard") && <ChevronRight size={14} />}
+                        {isActive("/admin/dashboard") && (
+                            <ChevronRight size={14} />
+                        )}
                     </Link>
 
                     {/* Daftar Pengguna */}
@@ -85,7 +89,9 @@ export default function Sidebar() {
                             />
                             <span className="text-sm">Daftar Pengguna</span>
                         </div>
-                        {isActive("/admin/pengguna/admin") && <ChevronRight size={14} />}
+                        {isActive("/admin/pengguna/admin") && (
+                            <ChevronRight size={14} />
+                        )}
                     </Link>
 
                     {/* Pengajuan Toko */}
@@ -104,7 +110,9 @@ export default function Sidebar() {
                             />
                             <span className="text-sm">Pengajuan Toko</span>
                         </div>
-                        {isActive("/admin/pengajuan") && <ChevronRight size={14} />}
+                        {isActive("/admin/pengajuan") && (
+                            <ChevronRight size={14} />
+                        )}
                     </Link>
 
                     {/* Daftar Toko */}
@@ -123,7 +131,8 @@ export default function Sidebar() {
                             />
                             <span className="text-sm">Daftar Toko</span>
                         </div>
-                        {isActive("/admin/daftartoko") && (
+                        {(isActive("/admin/daftartoko") ||
+                            isActive("/admin/cabangtoko")) && (
                             <ChevronRight size={14} />
                         )}
                     </Link>
@@ -218,7 +227,6 @@ export default function Sidebar() {
                     </p>
                 </Modal>
             </aside>
-
             {/* Overlay untuk mobile */}
             {isOpen && (
                 <div

@@ -1,137 +1,229 @@
-import React from "react";
-import { Head, usePage } from "@inertiajs/react";
+import React, { useState, useMemo } from "react";
+import { Link, usePage, router } from "@inertiajs/react";
 import Sidebar from "@/Components/Sidebar";
-import TabsBar from "@/Components/TabsBar";
-import Warning from "@/Components/Warning"; // 1. TAMBAHKAN IMPORT INI
+import Warning from "@/Components/Warning";
 
-export default function DaftarPengguna({
+export default function PenggunaTabsUser({
+    usersFromBackend,
     Admin,
     Pengguna,
     Teknisi,
     Owner,
-    auth,
 }) {
-    const { props } = usePage();
-    const user = auth?.user;
+    const { url } = usePage();
+    const [search, setSearch] = useState("");
 
-    const navigationTabs = [
-        {
-            label: "Admin",
-            count: Admin ?? 0,
-            href: "/admin/pengguna/admin",
-            isActive: false,
-        },
-        {
-            label: "Pengguna",
-            count: Pengguna ?? 0,
-            href: "/admin/pengguna/user",
-            isActive: true,
-        },
-        {
-            label: "Teknisi",
-            count: Teknisi ?? 0,
-            href: "/admin/pengguna/teknisi",
-            isActive: false,
-        },
-        {
-            label: "Owner",
-            count: Owner ?? 0,
-            href: "/admin/pengguna/owner",
-            isActive: false,
-        },
+    const rawData = usersFromBackend ?? [];
+
+    const filteredData = useMemo(() => {
+        return rawData.filter((user) => {
+            const nama  = (user.nama ?? "").toLowerCase();
+            const email = (user.email ?? "").toLowerCase();
+            return (
+                nama.includes(search.toLowerCase()) ||
+                email.includes(search.toLowerCase())
+            );
+        });
+    }, [rawData, search]);
+
+    const tabs = [
+        { name: "Admin",    href: "/admin/pengguna/admin",   count: Admin    ?? 0 },
+        { name: "Pengguna", href: "/admin/pengguna/user",    count: Pengguna ?? 0 },
+        { name: "Teknisi",  href: "/admin/pengguna/teknisi", count: Teknisi  ?? 0 },
+        { name: "Owner",    href: "/admin/pengguna/owner",   count: Owner    ?? 0 },
     ];
 
-    return (
-        <div className="flex min-h-screen bg-[#020b17]">
-            <Head title="Daftar Pengguna" />
+    const handleLihatPerangkat = (row) => {
+        // id_user adalah field yang benar sesuai Scramble
+        const targetId = row.id_user ?? row.id ?? row.user_id;
 
-            {/* Sidebar di Kiri */}
+        if (!targetId) {
+            console.error("Gagal mendeteksi User ID:", row);
+            alert("Gagal memproses: ID Pengguna tidak ditemukan.");
+            return;
+        }
+
+        router.visit(`/admin/pengguna/user/${targetId}/perangkat`);
+    };
+
+    return (
+        <div className="flex bg-[#020b17] min-h-screen font-sans">
             <Sidebar />
 
-            {/* Konten Utama */}
-            <main className="flex-1">
-                <div className="p-8">
-                    {/* Bagian Header */}
-                    <div className="mb-8 flex justify-between items-end">
+            <main className="flex-1 p-8 overflow-y-auto flex flex-col justify-between">
+                <div>
+                    {/* HEADER */}
+                    <div className="flex items-start justify-between mb-8">
                         <div>
-                            <h1 className="text-2xl font-bold text-white mb-2">
+                            <h2 className="text-white text-2xl font-black tracking-tight">
                                 Manajemen Pengguna Admin
-                            </h1>
-                            <p className="text-slate-400 text-sm">
+                            </h2>
+                            <p className="text-slate-400 text-xs mt-1">
                                 Kelola seluruh akun pelanggan dan teknisi dalam sistem.
                             </p>
                         </div>
                     </div>
 
-                    {/* 2. TARUH INLINE WARNING DI SINI (Di bawah header, di atas TabsBar) */}
+                    {/* WARNING */}
                     <div className="mb-6">
                         <Warning message="Admin tidak memiliki akses untuk menghapus data ini." />
                     </div>
 
-                    {/* Navigasi Tab */}
-                    <TabsBar tabs={navigationTabs} />
-                    
-                    {/* Table Container */}
-                    <div className="bg-[#031225] border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+                    {/* TABS + SEARCH */}
+                    <div className="flex items-center justify-between border-b border-slate-800 mb-6">
+                        <div className="flex gap-6">
+                            {tabs.map((tab, index) => {
+                                const isActive = url === tab.href;
+                                return (
+                                    <Link
+                                        key={index}
+                                        href={tab.href}
+                                        className={`pb-3 flex items-center gap-2 text-sm font-bold transition-all duration-200 border-b-2 -mb-[2px] ${
+                                            isActive
+                                                ? "text-[#ee7711] border-[#ee7711]"
+                                                : "text-slate-400 border-transparent hover:text-white"
+                                        }`}
+                                    >
+                                        {tab.name}
+                                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+                                            isActive ? "bg-white text-black" : "bg-slate-800 text-slate-300"
+                                        }`}>
+                                            {tab.count}
+                                        </span>
+                                    </Link>
+                                );
+                            })}
+                        </div>
+
+                        {/* Search */}
+                        <div className="relative mb-3">
+                            <svg xmlns="http://www.w3.org/2000/svg" className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
+                            </svg>
+                            <input
+                                type="text"
+                                placeholder="Cari pelanggan..."
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                className="bg-[#031225] border border-slate-700 rounded-lg pl-9 pr-4 py-2 text-white text-xs placeholder-slate-500 focus:border-[#ee7711] focus:ring-1 focus:ring-[#ee7711] outline-none w-56 transition-colors"
+                            />
+                        </div>
+                    </div>
+
+                    {/* TABLE */}
+                    <div className="bg-[#031225] border border-slate-800 rounded-xl overflow-hidden shadow-2xl">
                         <table className="w-full text-left border-collapse">
                             <thead>
-                                <tr className="bg-slate-800/30">
-                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
-                                        Nama & Email
+                                <tr className="bg-[#041833]/50">
+                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50 w-12 text-center">
+                                        NO
                                     </th>
-                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
-                                        Role
+                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50">
+                                        NAMA & EMAIL
                                     </th>
-                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
-                                        Verifikasi
+                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50 text-center">
+                                        ROLE
                                     </th>
-                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800 text-center">
-                                        Aksi
+                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50 text-center">
+                                        VERIFIKASI
+                                    </th>
+                                    <th className="p-4 text-slate-400 text-[10px] font-black uppercase tracking-widest border-b border-slate-800/50 text-right pr-8">
+                                        AKSI
                                     </th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors">
-                                    <td className="p-4 flex items-center gap-3">
-                                        <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs text-white font-bold">
-                                            R
-                                        </div>
-                                        <div>
-                                            <p className="text-white font-bold text-sm">
-                                                RikoGembel
-                                            </p>
-                                            <p className="text-slate-500 text-[11px]">
-                                                riko@teknisiku.id
-                                            </p>
-                                        </div>
-                                    </td>
-                                    <td className="p-4">
-                                        <span className="text-slate-300 text-xs font-medium px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700">
-                                            User
-                                        </span>
-                                    </td>
-                                    <td className="p-4">
-                                        <div className="flex items-center gap-1.5 text-green-500">
-                                            <div className="w-1.5 h-1.5 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]"></div>
-                                            <span className="text-[11px] font-bold uppercase">
-                                                Verified
-                                            </span>
-                                        </div>
-                                    </td>
-                                    <td className="p-4 text-center">
-                                        <div className="flex justify-center gap-3">
-                                            <button className="text-[#ee7711] hover:text-white text-xs font-bold transition-colors uppercase tracking-tighter">
-                                                Edit
-                                            </button>
-                                            <button className="text-red-500 hover:text-white text-xs font-bold transition-colors uppercase tracking-tighter">
-                                                Hapus
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
+                                {filteredData.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={5} className="p-8 text-center text-slate-500 text-sm">
+                                            {search
+                                                ? "Tidak ada pengguna yang cocok."
+                                                : "Tidak ada data pengguna."}
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    filteredData.map((row, index) => {
+                                        const rowKey = row.id_user ?? row.id ?? `row-${index}`;
+                                        return (
+                                            <tr
+                                                key={rowKey}
+                                                className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors"
+                                            >
+                                                {/* No */}
+                                                <td className="p-4 text-center text-slate-500 text-xs font-bold">
+                                                    {index + 1}
+                                                </td>
+
+                                                {/* Nama & Email */}
+                                                <td className="p-4 flex items-center gap-4">
+                                                    {/* gambar_profile sesuai field dari Scramble */}
+                                                    {row.gambar_profile ? (
+                                                        <img
+                                                            src={row.gambar_profile}
+                                                            alt={row.nama}
+                                                            className="w-9 h-9 rounded-full object-cover border border-slate-700 shadow-md shrink-0"
+                                                        />
+                                                    ) : (
+                                                        <div className="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center text-sm text-white font-bold shadow-inner border border-slate-600 shrink-0">
+                                                            {(row.nama ?? "?").charAt(0).toUpperCase()}
+                                                        </div>
+                                                    )}
+                                                    <div>
+                                                        <p className="text-white font-bold text-sm tracking-wide">
+                                                            {row.nama}
+                                                        </p>
+                                                        <p className="text-slate-500 text-xs mt-0.5">
+                                                            {row.email}
+                                                        </p>
+                                                    </div>
+                                                </td>
+
+                                                {/* Role */}
+                                                <td className="p-4 text-center">
+                                                    <span className="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-green-500/10 text-green-400 border border-green-500/20">
+                                                        {row.role ?? "USER"}
+                                                    </span>
+                                                </td>
+
+                                                {/* Verifikasi — is_verified sesuai Scramble */}
+                                                <td className="p-4 text-center">
+                                                    <div className={`flex items-center justify-center gap-2 ${
+                                                        row.is_verified ? "text-[#00e676]" : "text-yellow-400"
+                                                    }`}>
+                                                        <div className={`w-1.5 h-1.5 rounded-full ${
+                                                            row.is_verified
+                                                                ? "bg-[#00e676] shadow-[0_0_8px_rgba(0,230,118,0.6)]"
+                                                                : "bg-yellow-400"
+                                                        }`}></div>
+                                                        <span className="text-[10px] font-black uppercase tracking-widest">
+                                                            {row.is_verified ? "VERIFIED" : "PENDING"}
+                                                        </span>
+                                                    </div>
+                                                </td>
+
+                                                {/* Aksi */}
+                                                <td className="p-4 text-right pr-8">
+                                                    <button
+                                                        onClick={() => handleLihatPerangkat(row)}
+                                                        className="text-[#ee7711] hover:text-orange-300 text-[11px] font-black transition-colors uppercase tracking-widest"
+                                                    >
+                                                        LIHAT PERANGKAT
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
+                                )}
                             </tbody>
                         </table>
                     </div>
+                </div>
+
+                {/* FOOTER */}
+                <div className="mt-12 text-center pb-4">
+                    <p className="text-slate-600 text-[10px] font-bold uppercase tracking-widest">
+                        © 2026 TEKNISIKU - ALL RIGHTS RESERVED
+                    </p>
                 </div>
             </main>
         </div>

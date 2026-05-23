@@ -4,6 +4,9 @@ const { createClient } = require("@supabase/supabase-js");
 const path = require("path");
 const multer = require("multer");
 
+// Pastikan .env dimuat sebelum createClient
+require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
+
 const supabase = createClient(
     process.env.SUPABASE_URL,
     process.env.SUPABASE_ANON_KEY,
@@ -13,12 +16,37 @@ const supabaseAdmin = createClient(
     process.env.SUPABASE_SERVICE_ROLE_KEY,
 );
 
-// Pastikan .env dimuat sebelum createClient
-require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 2 * 1024 * 1024 }, // Batasi maksimal 2MB
 });
+
+// ── MIDDLEWARE: PROTEKSI KHUSUS ADMIN ────────────────────────────────────────
+const isAdmin = async (req, res, next) => {
+    try {
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+
+        // Cek role di tabel pengguna
+        const { data: pengguna, error: dbError } = await supabaseAdmin
+            .from("pengguna")
+            .select("role")
+            .eq("id_user", user.id)
+            .single();
+
+        if (dbError || !pengguna || pengguna.role !== "admin") {
+            return res.status(403).json({ message: "Akses ditolak! Khusus Admin." });
+        }
+
+        req.adminUser = user; // Simpan data admin ke request jika dibutuhkan
+        next();
+    } catch (err) {
+        return res.status(500).json({ message: "Internal Server Error pada pengecekan autentikasi" });
+    }
+};
 
 /**
  * @post /api/teknisi/apply
@@ -115,7 +143,7 @@ router.post(
             const { error: roleError } = await supabaseAdmin
                 .from("pengguna")
                 .update({ role: "teknisi" })
-                .eq("id_user", user.id); // Lebih akurat pakai id_user daripada email
+                .eq("id_user", user.id);
 
             if (roleError) {
                 console.error("[DB ERROR] Update Role:", roleError.message);
@@ -140,12 +168,83 @@ router.post(
     },
 );
 
-// [GET] List Semua Teknisi atau Spesifik ID
-// ROUTE 1: Ambil SEMUA Teknisi
+// ── ROUTE BARU: GET DETAIL TEKNISI BERDASARKAN ID USER (UNTUK ADMIN) ─────────
+// URL: GET /api/teknisi/user/:userId
+// ─────────────────────────────────────────────────────────────────────────────
+router.get("/user/:userId", isAdmin, async (req, res) => {
+    try {
+        const { userId } = req.params;
+        console.log(`[Express] Admin mengambil detail data teknisi untuk id_user: ${userId}`);
+
+        // 1. Ambil data utama dari tabel 'teknisi' + relasi ke 'pengguna' & 'cabang'
+        const { data: teknisiData, error: techError } = await supabaseAdmin
+            .from("teknisi")
+            .select(`
+                id_teknisi,
+                deskripsi,
+                ijazah,
+                sertifikat,
+                ktp,
+                id_user,
+                pengguna (
+                    nama,
+                    email,
+                    no_telp,
+                    gambar_profile,
+                    is_verified,
+                    role
+                ),
+                cabang (
+                    id_cabang,
+                    nama_cabang,
+                    alamat_lengkap,
+                    no_telp_cabang
+                )
+            `)
+            .eq("id_user", userId)
+            .maybeSingle();
+
+        if (techError) throw techError;
+
+        // 2. Jika data di tabel teknisi tidak ada, tapi dia berstatus user biasa
+        if (!teknisiData) {
+            return res.status(404).json({ message: "User ini belum terdaftar atau tidak memiliki profile teknisi." });
+        }
+
+        // 3. Bangun struktur objek datar (Flatten) agar serasi dengan kebutuhan frontend React kamu
+        const responseData = {
+            id_teknisi: teknisiData.id_teknisi,
+            id_user: teknisiData.id_user,
+            deskripsi: teknisiData.deskripsi,
+            ijazah: teknisiData.ijazah,
+            sertifikat: teknisiData.sertifikat,
+            ktp: teknisiData.ktp,
+
+            // Menyalin properti dari relasi objek pengguna ke level atas
+            nama: teknisiData.pengguna?.nama || "-",
+            email: teknisiData.pengguna?.email || "-",
+            no_telp: teknisiData.pengguna?.no_telp || "-",
+            gambar_profile: teknisiData.pengguna?.gambar_profile || null,
+            is_verified: teknisiData.pengguna?.is_verified || false,
+            role: teknisiData.pengguna?.role || "teknisi",
+
+            // Menjaga objek cabang tetap utuh sesuai bacaan objek di React
+            cabang: teknisiData.cabang || null
+        };
+
+        return res.status(200).json(responseData);
+    } catch (error) {
+        console.error("[Express Error Get Detail Teknisi]:", error.message);
+        return res.status(500).json({ message: "Gagal memuat detail teknisi: " + error.message });
+    }
+});
+
+// [GET] List Semua Teknisi
 router.get("/", async (req, res) => {
     try {
         const { data, error } = await supabaseAdmin.from("teknisi").select(`
                 id_teknisi,
+                id_cabang,
                 deskripsi,
                 ijazah,
                 sertifikat,
@@ -164,26 +263,23 @@ router.get("/", async (req, res) => {
             `);
 
         if (error) throw error;
-
         return res.status(200).json(data || []);
     } catch (error) {
         return res.status(500).json({ message: error.message });
     }
 });
 
-// ROUTE 2: Ambil SPESIFIK Teknisi berdasarkan ID
+// ROUTE: Ambil SPESIFIK Teknisi berdasarkan ID TEKNISI
 router.get("/:id", async (req, res) => {
     try {
         const { id } = req.params;
         const { data, error } = await supabaseAdmin
             .from("teknisi")
-            .select(
-                `
+            .select(`
                 *,
                 pengguna (nama, email, no_telp, gambar_profile),
                 cabang (nama_cabang, alamat_lengkap)
-            `,
-            )
+            `)
             .eq("id_teknisi", id)
             .single();
 
@@ -200,7 +296,7 @@ router.get("/:id", async (req, res) => {
 router.patch("/:id", async (req, res) => {
     try {
         const { id } = req.params;
-        const { id_cabang, deskripsi } = req.body; // Hanya ambil 2 field ini
+        const { id_cabang, deskripsi } = req.body;
 
         const updateData = {};
         if (id_cabang) updateData.id_cabang = id_cabang;
@@ -210,7 +306,6 @@ router.patch("/:id", async (req, res) => {
             .from("teknisi")
             .update(updateData)
             .eq("id_teknisi", id)
-            .eq("id_user", req.user.id) // Pastikan dia ngedit punya sendiri
             .select()
             .single();
 
@@ -224,12 +319,11 @@ router.patch("/:id", async (req, res) => {
 // [DELETE] Hapus Teknisi & Kembalikan Role ke User
 router.delete("/:id", async (req, res) => {
     try {
-        const { id } = req.params; // Ini adalah id_teknisi
+        const { id } = req.params;
         const token = req.headers.authorization?.split(" ")[1];
 
         if (!token) return res.status(401).json({ message: "Unauthenticated" });
 
-        // 1. Ambil id_user dari data teknisi tersebut sebelum dihapus
         const { data: dataTeknisi, error: findError } = await supabaseAdmin
             .from("teknisi")
             .select("id_user")
@@ -244,7 +338,6 @@ router.delete("/:id", async (req, res) => {
 
         const userId = dataTeknisi.id_user;
 
-        // 2. Hapus data dari tabel teknisi
         const { error: deleteError } = await supabaseAdmin
             .from("teknisi")
             .delete()
@@ -252,7 +345,6 @@ router.delete("/:id", async (req, res) => {
 
         if (deleteError) throw deleteError;
 
-        // 3. Update role di tabel pengguna menjadi 'user' lagi
         const { error: roleError } = await supabaseAdmin
             .from("pengguna")
             .update({ role: "user" })

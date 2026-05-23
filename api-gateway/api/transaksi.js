@@ -41,6 +41,8 @@ router.get("/", async (req, res) => {
                 pengguna:id_user (nama, email),
                 perangkat:id_perangkat (nama,merk,model,serial_number,status),
                 cabang:id_cabang (nama_cabang),
+                status_servis: status_servis,
+                total_bayar: total_bayar,
                 teknisi:id_teknisi (
                     id_teknisi,
                     pengguna:id_user (nama)
