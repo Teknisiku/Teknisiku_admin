@@ -132,7 +132,7 @@ class PengajuanController extends Controller
         // FILTER DITOLAK
         $ditolak = array_filter($cabangs, function ($cabang) {
             return isset($cabang['status_approval']) &&
-                   $cabang['status_approval'] === 'ditolak';
+                   $cabang['status_approval'] === 'banned';
         });
 
         // COUNT PENDING
