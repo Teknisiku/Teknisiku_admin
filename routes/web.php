@@ -62,16 +62,19 @@ Route::middleware(['admin.only'])
         })->name('daftartoko');
 
         Route::get('/daftartoko', [TokoAdminController::class, 'index'])->name('daftartoko');
+        Route::get('/cabangtoko', [CabangTokoAdminController::class, 'index'])->name('cabangtoko');
 
-        Route::get('/cabangtoko', function (
-            \Illuminate\Http\Request $request,
-            \App\Http\Controllers\CabangTokoAdminController $controller
-        ) {
+        //TokoAdminController::class, 'index'])->name('daftartoko');
 
-            // Jalankan controller agar API dipanggil
-            return $controller->index($request);
+        // Route::get('/cabangtoko', function (
+        //     \Illuminate\Http\Request $request,
+        //     \App\Http\Controllers\CabangTokoAdminController $controller
+        // ) {
 
-        })->name('cabangtoko');
+        //     // Jalankan controller agar API dipanggil
+        //     return $controller->index($request);
+
+        // })->name('cabangtoko');
 
         // Halaman Pengaturan
         Route::get('/pengaturan', function () {

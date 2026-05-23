@@ -11,153 +11,82 @@ class CabangTokoAdminController extends Controller
 {
     public function index(Request $request)
     {
-        // Ambil token login
         $token = session('access_token');
-
-        // Ambil query id_toko
         $idToko = $request->query('id_toko');
-
-        Log::info('CabangToko Request', [
-            'id_toko' => $idToko,
-        ]);
-
-        // Endpoint API
-        $apiUrl = 'http://localhost:3000/api/cabang';
+        $baseUrl = 'http://localhost:3000/api';
 
         try {
+            // 1. Ambil data Cabang
+            $cabangResponse = Http::withToken($token)->timeout(15)->get("$baseUrl/cabang");
+            $cabangJson = $cabangResponse->json();
+            $cabangs = $cabangJson['data'] ?? $cabangJson ?? [];
 
-            // Request API
-            $response = Http::withToken($token)
-                ->timeout(15)
-                ->get($apiUrl);
+            // 2. Ambil data Teknisi (Hanya untuk keperluan Count)
+            $teknisiResponse = Http::withToken($token)->get("$baseUrl/teknisi");
+            $teknisiJson = $teknisiResponse->json();
+            $listTeknisi = $teknisiJson['data'] ?? $teknisiJson ?? [];
 
-            // Jika gagal
-            if (!$response->successful()) {
-
-                Log::error('API Cabang gagal', [
-                    'status' => $response->status(),
-                    'body' => $response->body(),
-                ]);
-
-                return Inertia::render('cabangtoko', [
-                    'user' => session('admin'),
-                    'daftarCabang' => [],
-                    'id_toko' => $idToko,
-                    'error' => 'API gagal diakses',
-                ]);
-            }
-
-        } catch (\Exception $e) {
-
-            Log::error('Exception API Cabang', [
-                'message' => $e->getMessage(),
-            ]);
-
-            return Inertia::render('cabangtoko', [
-                'user' => session('admin'),
-                'daftarCabang' => [],
-                'id_toko' => $idToko,
-                'error' => $e->getMessage(),
-            ]);
-        }
-
-        // Decode JSON
-        $json = $response->json();
-
-        // Ambil data array
-        if (isset($json['data']) && is_array($json['data'])) {
-
-            $cabangs = $json['data'];
-
-        } elseif (is_array($json)) {
-
-            $cabangs = $json;
-
-        } else {
-
-            $cabangs = [];
-        }
-
-        // Mapping data
-        $formattedCabangs = [];
-
-        foreach ($cabangs as $cabang) {
-
-            // Pastikan id_toko selalu terbaca
-            $idTokoCabang =
-                $cabang['id_toko']
-                ?? $cabang['toko_id']
-                ?? $cabang['idBrand']
-                ?? '';
-
-            // FILTER id_toko
-            if (!empty($idToko)) {
-
-                if ((string)$idTokoCabang !== (string)$idToko) {
-                    continue;
+            // 3. Buat Peta Perhitungan (Count Map)
+            // Kita hitung berapa kali id_cabang muncul di tabel teknisi
+            $teknisiPerCabang = [];
+            foreach ($listTeknisi as $t) {
+                $idCabangTeknisi = $t['cabang']['nama_cabang'] ?? null;
+                if ($idCabangTeknisi) {
+                    if (!isset($teknisiPerCabang[$idCabangTeknisi])) {
+                        $teknisiPerCabang[$idCabangTeknisi] = 0;
+                    }
+                    $teknisiPerCabang[$idCabangTeknisi]++;
                 }
             }
 
-            $formattedCabangs[] = [
+            // dd($teknisiPerCabang);
 
-                'id_cabang' =>
-                    $cabang['id_cabang']
-                    ?? $cabang['id']
-                    ?? '',
+            // 4. Mapping data Cabang untuk dikirim ke Frontend
+            $formattedCabangs = [];
+            foreach ($cabangs as $cabang) {
+                $idTokoCabang = $cabang['id_toko'] ?? $cabang['toko_id'] ?? '';
 
-                'id_toko' => $idTokoCabang,
+                if (!empty($idToko) && (string)$idTokoCabang !== (string)$idToko) {
+                    continue;
+                }
 
-                'nama_cabang' =>
-                    $cabang['nama_cabang']
-                    ?? '-',
+                // Ambil nama cabang dari data loop saat ini untuk dijadikan KEY pencarian
+                $namaCabangAktif = $cabang['nama_cabang'] ?? '';
 
-                'no_telp_cabang' =>
-                    $cabang['no_telp_cabang']
-                    ?? '-',
+                $idCabangAktif = $cabang['id_cabang'] ?? $cabang['id'] ?? '';
 
-                'alamat_lengkap' =>
-                    $cabang['alamat_lengkap']
-                    ?? '-',
+                $formattedCabangs[] = [
+                    'id_cabang'       => $idCabangAktif,
+                    'id_toko'         => $idTokoCabang,
+                    'nama_cabang'     => $namaCabangAktif,
+                    'no_telp_cabang'  => $cabang['no_telp_cabang'] ?? '-',
+                    'alamat_lengkap'  => $cabang['alamat_lengkap'] ?? '-',
+                    'koordinat_gps'   => $cabang['koordinat_gps'] ?? '-',
+                    'status_approval' => $cabang['status_approval'] ?? 'pending',
+                    'status_toko'     => $cabang['status_toko'] ?? true,
+                    'gambar'          => $cabang['gambar'] ?? null,
 
-                'koordinat_gps' =>
-                    $cabang['koordinat_gps']
-                    ?? '-',
+                    // PERBAIKAN: Gunakan $namaCabangAktif sebagai key untuk mengambil angka dari peta
+                    'total_teknisi'   => $teknisiPerCabang[$namaCabangAktif] ?? 0,
 
-                'status_approval' =>
-                    $cabang['status_approval']
-                    ?? 'pending',
+                    'created_at'      => $cabang['created_at'] ?? null,
+                ];
+            }
 
-                'status_toko' =>
-                    $cabang['status_toko']
-                    ?? true,
-
-                'gambar' =>
-                    $cabang['gambar']
-                    ?? null,
-
-                'total_teknisi' =>
-                    isset($cabang['teknisi'])
-                        ? count($cabang['teknisi'])
-                        : ($cabang['total_teknisi'] ?? 0),
-
-                'created_at' =>
-                    $cabang['created_at']
-                    ?? null,
-            ];
+            // 5. Render ke Inertia (React)
+            return Inertia::render('cabangtoko', [
+                'user'         => session('admin'),
+                'daftarCabang' => $formattedCabangs,
+                'id_toko'      => $idToko,
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Exception API Cabang: ' . $e->getMessage());
+            return Inertia::render('cabangtoko', [
+                'user'         => session('admin'),
+                'daftarCabang' => [],
+                'id_toko'      => $idToko,
+                'error'        => 'Gagal memuat data: ' . $e->getMessage(),
+            ]);
         }
-
-        Log::info('Cabang Setelah Filter', [
-            'jumlah' => count($formattedCabangs),
-        ]);
-
-        // Render inertia
-        return Inertia::render('cabangtoko', [
-
-            'user' => session('admin'),
-
-            'daftarCabang' => $formattedCabangs,
-
-            'id_toko' => $idToko,
-        ]);
     }
 }
