@@ -14,95 +14,16 @@ import {
     Mail,
 } from "lucide-react";
 
-export default function DetailCabangToko() {
+export default function DetailCabangToko({
+    cabang,
+    teknisi,
+    jasa,
+    produk,
+    transaksi,
+}) {
     const [activeTab, setActiveTab] = useState("jasa");
 
-    // Data Mockup sesuai state proyek TeknisiKu
-    const cabang = {
-        nama: "Jakarta Service Center - Tebet",
-        id_toko: "2d27257d-da97-4d7f-ae19-183...",
-        alamat: "Jl. Tebet Raya No. 10B, Jakarta Selatan.",
-        telepon: "0812-1122-3344",
-        email_cabang: "tebet.center@teknisiku.id",
-        status: "VERIFIED",
-        rating: 4.8,
-        total_review: 124,
-        pendapatan_bulan_ini: 15450000,
-        teknisi: [
-            {
-                id_user: "c9902b0d-a94f-4afb-8b63-01fa8a61d449",
-                nama: "Budi Santoso",
-                email: "budisantoso@gmail.com",
-                deskripsi: "SMARTPHONE",
-            },
-            {
-                id_user: "f8213a1b-c22e-4b9d-9e12-88ba2c31e112",
-                nama: "Andi Wijaya",
-                email: "andiwijaya@gmail.com",
-                deskripsi: "LAPTOP & PC",
-            },
-        ],
-        jasa: [
-            {
-                id_katalog_jasa: "j-01",
-                nama: "Ganti LCD iPhone 11",
-                harga: 1200000,
-                garansi: "7 Hari",
-                gambar: "https://via.placeholder.com/80",
-            },
-            {
-                id_katalog_jasa: "j-02",
-                nama: "Service Mati Total",
-                harga: 500000,
-                garansi: "30 Hari",
-                gambar: "https://via.placeholder.com/80",
-            },
-        ],
-        produk: [
-            {
-                id_katalog_produk: "p-01",
-                nama: "SSD Samsung 970 EVO Plus",
-                harga: 950000,
-                stok: 12,
-                garansi: "5 Tahun",
-                gambar: "https://via.placeholder.com/80",
-            },
-        ],
-        transaksi: [
-            {
-                id_transaksi: "TRX-001",
-                tanggal_order: "2024-05-20 14:20",
-                tipe_antrian: "REGULER",
-                status_servis: "SELESAI",
-                total_bayar: 1200000,
-                metode_bayar: "QRIS",
-            },
-            {
-                id_transaksi: "TRX-002",
-                tanggal_order: "2024-05-21 09:15",
-                tipe_antrian: "PRIORITY",
-                status_servis: "PROSES",
-                total_bayar: 500000,
-                metode_bayar: "TRANSFER",
-            },
-        ],
-        review: [
-            {
-                id_user: "u1",
-                nama: "Rizky Fauzi",
-                skor_review: 5,
-                komentar_review: "Pengerjaan sangat cepat, teknisinya ramah.",
-                created_at: "2 hari yang lalu",
-            },
-            {
-                id_user: "u2",
-                nama: "Siti Aminah",
-                skor_review: 4,
-                komentar_review: "Bagus, tapi antriannya lumayan panjang.",
-                created_at: "5 hari yang lalu",
-            },
-        ],
-    };
+    if (!cabang) return null;
 
     return (
         <div className="flex min-h-screen bg-[#020b17] text-slate-400 font-sans">
@@ -181,11 +102,19 @@ export default function DetailCabangToko() {
                         {/* Profile Card Simple */}
                         <div className="bg-[#031225] border border-slate-800 rounded-[32px] p-6 shadow-2xl">
                             <div className="relative mb-6">
-                                <div className="w-full h-44 bg-slate-800 rounded-2xl overflow-hidden border border-slate-700/50 flex items-center justify-center bg-gradient-to-br from-slate-800 to-[#031225]">
-                                    <Store
-                                        size={48}
-                                        className="text-slate-700 opacity-20"
-                                    />
+                                <div className="w-full h-44 bg-slate-800 rounded-2xl overflow-hidden border border-slate-700/50 flex items-center justify-center bg-gradient-to-br from-slate-800 to-[#031225] relative">
+                                    {cabang.gambar ? (
+                                        <img
+                                            src={cabang.gambar}
+                                            alt={cabang.nama}
+                                            className="w-full h-full object-cover"
+                                        />
+                                    ) : (
+                                        <Store
+                                            size={48}
+                                            className="text-slate-700 opacity-20"
+                                        />
+                                    )}
                                 </div>
                                 <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-[#2563eb] text-white text-[9px] font-black px-5 py-1.5 rounded-full border-[4px] border-[#031225] uppercase tracking-widest shadow-lg">
                                     CABANG
@@ -264,14 +193,30 @@ export default function DetailCabangToko() {
                                 </div>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {cabang.teknisi.map((t) => (
+                                {(cabang.teknisi || []).map((t) => (
                                     <div
                                         key={t.id_user}
                                         className="flex items-center justify-between p-5 bg-[#020b17]/40 border border-slate-800/60 rounded-2xl group hover:border-[#ee7711]/40 transition-all"
                                     >
                                         <div className="flex items-center gap-4">
-                                            <div className="w-12 h-12 rounded-2xl bg-slate-800 flex items-center justify-center text-white text-base font-black">
-                                                {t.nama.charAt(0)}
+                                            <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center text-white text-base font-black overflow-hidden">
+                                                {t.gambar ? (
+                                                    <img
+                                                        src={t.gambar}
+                                                        alt={t.nama}
+                                                        className="w-full h-full object-cover"
+                                                        onError={(e) => {
+                                                            e.target.style.display =
+                                                                "none"; // Sembunyikan img jika link rusak
+                                                            e.target.parentElement.innerHTML =
+                                                                t.nama.charAt(
+                                                                    0,
+                                                                ); // Munculkan inisial
+                                                        }}
+                                                    />
+                                                ) : (
+                                                    t.nama.charAt(0)
+                                                )}
                                             </div>
                                             <div className="overflow-hidden">
                                                 <div className="flex items-center gap-2 mb-0.5">
@@ -323,7 +268,7 @@ export default function DetailCabangToko() {
                                         </tr>
                                     </thead>
                                     <tbody className="text-[11px] font-bold">
-                                        {cabang.transaksi.map((trx) => (
+                                        {(cabang.transaksi || []).map((trx) => (
                                             <tr
                                                 key={trx.id_transaksi}
                                                 className="bg-[#020b17]/50 rounded-2xl border border-slate-800 hover:bg-slate-800/40 transition-colors"
@@ -377,8 +322,8 @@ export default function DetailCabangToko() {
                             </div>
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                                 {(activeTab === "jasa"
-                                    ? cabang.jasa
-                                    : cabang.produk
+                                    ? cabang.jasa || []
+                                    : cabang.produk || []
                                 ).map((item) => (
                                     <div
                                         key={
@@ -435,7 +380,7 @@ export default function DetailCabangToko() {
                                 </h4>
                             </div>
                             <div className="space-y-4">
-                                {cabang.review.map((rev) => (
+                                {(cabang.review || []).map((rev) => (
                                     <div
                                         key={rev.id_user}
                                         className="p-6 bg-[#020b17]/40 border border-slate-800 rounded-3xl"
@@ -468,6 +413,15 @@ export default function DetailCabangToko() {
                                         <p className="text-slate-400 text-[11px] italic leading-relaxed">
                                             "{rev.komentar_review}"
                                         </p>
+                                        {rev.gambar_review && (
+                                            <div className="mt-4 w-20 h-20 rounded-xl overflow-hidden border border-slate-800">
+                                                <img
+                                                    src={rev.gambar_review}
+                                                    alt="Review"
+                                                    className="w-full h-full object-cover"
+                                                />
+                                            </div>
+                                        )}
                                     </div>
                                 ))}
                             </div>

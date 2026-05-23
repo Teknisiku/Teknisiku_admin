@@ -45,12 +45,7 @@ export default function CabangToko() {
 
     // Detail cabang
     const handleDetail = (idCabang) => {
-
-        // Bisa diarahkan ke halaman detail nanti
-        // Contoh:
-        // router.visit(`/admin/detail-cabang/${idCabang}`);
-
-        alert(`Detail cabang ID: ${idCabang}`);
+        router.visit(`/admin/cabangtoko/${idCabang}/detail`);
     };
 
     return (
