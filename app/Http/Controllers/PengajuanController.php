@@ -46,7 +46,7 @@ class PengajuanController extends Controller
         // COUNT DITOLAK
         $ditolak = array_filter($cabangs, function ($cabang) {
             return isset($cabang['status_approval']) &&
-                   $cabang['status_approval'] === 'ditolak';
+                   $cabang['status_approval'] === 'banned';
         });
 
         return Inertia::render('pengajuanTabsAjuan', [
@@ -95,7 +95,7 @@ class PengajuanController extends Controller
         // COUNT DITOLAK
         $ditolak = array_filter($cabangs, function ($cabang) {
             return isset($cabang['status_approval']) &&
-                   $cabang['status_approval'] === 'ditolak';
+                   $cabang['status_approval'] === 'banned';
         });
 
         return Inertia::render('pengajuanTabsDisetujui', [
@@ -153,5 +153,150 @@ class PengajuanController extends Controller
             'Ditolak' => count($ditolak),
             'cabangFromBackend' => array_values($ditolak),
         ]);
+    }
+
+    /**
+     * =========================
+     * DETAIL PENGAJUAN
+     * =========================
+     */
+    public function detail(Request $request, $id)
+    {
+        $token = session('access_token');
+        $baseUrl = 'http://localhost:3000/api';
+        $fromStatus = $request->query('from', 'pending'); // Ambil dari query param
+
+        // Fetch data from multiple API endpoints
+        $fetchData = function($endpoint) use ($token, $baseUrl) {
+            $response = Http::withToken($token)->get("$baseUrl/$endpoint");
+            $json = $response->json();
+            return $json['data'] ?? $json ?? [];
+        };
+
+        $allCabang = $fetchData('cabang');
+        $allToko = $fetchData('toko');
+        $allUsers = $fetchData('users');
+
+        // Cari cabang berdasarkan ID
+        $cabang = collect($allCabang)->first(function($c) use ($id) {
+            return (string)($c['id_cabang'] ?? $c['id'] ?? '') === (string)$id;
+        });
+
+        if (!$cabang) {
+            return redirect()->route('admin.pengajuan')->with('error', 'Cabang tidak ditemukan.');
+        }
+
+        // Cari toko terkait
+        $toko = collect($allToko)->first(function($t) use ($cabang) {
+            return (string)($t['id_toko'] ?? $t['id'] ?? '') === (string)($cabang['id_toko'] ?? '');
+        }) ?? [];
+
+        // Cari owner terkait
+        $owner = collect($allUsers)->first(function($u) use ($cabang) {
+            return (string)($u['id_user'] ?? $u['id'] ?? '') === (string)($cabang['id_owner'] ?? '');
+        }) ?? [];
+
+        return Inertia::render('pengajuanDetail', [
+            'cabang' => $cabang,
+            'toko' => $toko,
+            'owner' => $owner,
+            'fromStatus' => $fromStatus,
+            'auth' => [
+                'user' => session('admin')
+            ]
+        ]);
+    }
+
+    /**
+     * =========================
+     * SETUJUI / AKTIF
+     * =========================
+     */
+    public function approve($id)
+    {
+        $token = session('access_token');
+        $baseUrl = 'http://localhost:3000/api';
+        $apiStatus = 'aktif';
+
+        $response = Http::withToken($token)
+            ->asMultipart()
+            ->post("$baseUrl/cabang/update/$id", [
+                'status_approval' => $apiStatus
+            ]);
+
+        // dd([
+        //     'target_id' => $id,
+        //     'new_status' => $apiStatus,
+        //     'api_response' => $response->json(),
+        //     'status_code' => $response->status()
+        // ]);
+
+        if ($response->successful()) {
+            return redirect()->route('admin.pengajuan')->with('success', 'Cabang berhasil disetujui.');
+        }
+
+        return back()->with('error', 'Gagal menyetujui cabang.');
+    }
+
+    /**
+     * =========================
+     * PENDING
+     * =========================
+     */
+    public function pendingStatus($id)
+    {
+        $token = session('access_token');
+        $baseUrl = 'http://localhost:3000/api';
+        $apiStatus = 'pending';
+
+        $response = Http::withToken($token)
+            ->asMultipart()
+            ->post("$baseUrl/cabang/update/$id", [
+                'status_approval' => $apiStatus
+            ]);
+
+        // dd([
+        //     'target_id' => $id,
+        //     'new_status' => $apiStatus,
+        //     'api_response' => $response->json(),
+        //     'status_code' => $response->status()
+        // ]);
+
+        if ($response->successful()) {
+            return redirect()->route('admin.pengajuan')->with('success', 'Cabang dikembalikan ke pending.');
+        }
+
+        return back()->with('error', 'Gagal mengubah status ke pending.');
+    }
+
+    /**
+     * =========================
+     * BAN / DITOLAK
+     * =========================
+     */
+    public function ban($id)
+    {
+        $token = session('access_token');
+        $baseUrl = 'http://localhost:3000/api';
+        $apiStatus = 'banned';
+
+        $response = Http::withToken($token)
+            ->asMultipart()
+            ->post("$baseUrl/cabang/update/$id", [
+                'status_approval' => $apiStatus
+            ]);
+
+        // dd([
+        //     'target_id' => $id,
+        //     'new_status' => $apiStatus,
+        //     'api_response' => $response->json(),
+        //     'status_code' => $response->status()
+        // ]);
+
+        if ($response->successful()) {
+            return redirect()->route('admin.pengajuan')->with('success', 'Cabang berhasil di-ban.');
+        }
+
+        return back()->with('error', 'Gagal mem-ban cabang.');
     }
 }

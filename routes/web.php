@@ -43,10 +43,22 @@ Route::middleware(['admin.only'])
         Route::get('/pengguna/user/{userId}/perangkat', [DeviceController::class, 'devicesByUser'])
             ->name('pengguna.user.perangkat');
 
+        // ====== DETAIL TEKNISI ======
+        Route::get('/pengguna/teknisi/{userId}/detail', [UserController::class, 'detailTeknisi'])
+            ->name('pengguna.teknisi.detail');
+
+        // ====== DETAIL OWNER ======
+        Route::get('/pengguna/owner/{ownerId}/detail', [UserController::class, 'detailOwner'])
+            ->name('pengguna.owner.detail');
+
         // Halaman Pengajuan Toko
         Route::get('/pengajuan', [PengajuanController::class, 'ajuan'])->name('pengajuan');
         Route::get('/pengajuan/disetujui', [PengajuanController::class, 'disetujui']);
         Route::get('/pengajuan/ditolak', [PengajuanController::class, 'ditolak']);
+        Route::get('/pengajuan/{id}/detail', [PengajuanController::class, 'detail'])->name('pengajuan.detail');
+        Route::post('/pengajuan/{id}/approve', [PengajuanController::class, 'approve'])->name('pengajuan.approve');
+        Route::post('/pengajuan/{id}/pending', [PengajuanController::class, 'pendingStatus'])->name('pengajuan.pending');
+        Route::post('/pengajuan/{id}/ban', [PengajuanController::class, 'ban'])->name('pengajuan.ban');
 
         Route::get('/daftartoko', [TokoAdminController::class, 'index'])->name('daftartoko');
         Route::get('/cabangtoko', [CabangTokoAdminController::class, 'index'])->name('cabangtoko');
@@ -64,29 +76,4 @@ Route::middleware(['admin.only'])
         // Rute Post Profil
         Route::post('/delete-profile-picture', [UserController::class, 'deleteProfilePicture']);
         Route::post('/change-password', [UserController::class, 'changePassword']);
-
-        // Route::get('cabangtoko/detail', function () {
-        //     return Inertia::render('cabangtokodetail', [
-        //         'cabang' => [
-        //             'nama' => "Jakarta Service Center - Tebet",
-        //             'id_toko' => '1234567890',
-        //             'alamat' => "Jl. Tebet Raya No. 10B, Jakarta Selatan.",
-        //             'telepon' => "0812-1122-3344",
-        //             'status' => "VERIFIED",
-        //             'gambar' => "https://p-id.nownd.com/resource/apple-service-center.jpg",
-        //             'teknisi' => [
-        //                 ['id' => 1, 'nama' => "Budi Santoso", 'email' => "budi@mail.com", 'spesialisasi' => "Smartphone"],
-        //                 ['id' => 2, 'nama' => "Andi Wijaya", 'email' => "andi@mail.com", 'spesialisasi' => "Laptop & PC"],
-        //             ],
-        //             'jasa' => [
-        //                 ['nama' => "Ganti LCD", 'harga' => "Rp 150.000"],
-        //                 ['nama' => "Install OS", 'harga' => "Rp 200.000"],
-        //             ],
-        //             'komponen' => [
-        //                 ['nama' => "LCD iPhone 11", 'stok' => 12],
-        //                 ['nama' => "SSD 500GB", 'stok' => 5],
-        //             ]
-        //         ]
-        //     ]);
-        // });
     });

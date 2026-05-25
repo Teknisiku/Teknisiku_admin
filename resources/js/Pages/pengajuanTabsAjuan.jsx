@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Head, usePage } from "@inertiajs/react";
+import { Head, usePage, router } from "@inertiajs/react";
 
 import Sidebar from "@/Components/Sidebar";
 import TabsBar from "@/Components/TabsBar";
@@ -236,7 +236,7 @@ export default function PengajuanTabsAjuan({
                                                     variant="warning"
                                                     className="w-auto px-4 py-2 text-xs"
                                                     onClick={() =>
-                                                        setSelectedCabang(cabang)
+                                                        router.visit(`/admin/pengajuan/${cabang.id_cabang}/detail?from=pending`)
                                                     }
                                                 >
                                                     Detail
