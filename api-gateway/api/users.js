@@ -209,21 +209,34 @@ router.delete("/profile", async (req, res) => {
 });
 
 router.post("/change-password", async (req, res) => {
+    const requestId = Date.now();
+    console.log(`\n[${requestId}] === CHANGE PASSWORD ===`);
+    
     try {
-        const token = req.headers.authorization?.split(" ")[1];
         const { password } = req.body;
+        const userId = req.user?.id;
 
         if (!password)
             return res
                 .status(400)
                 .json({ message: "Password baru wajib diisi" });
 
-        // Update password di Supabase Auth menggunakan token user yang sedang login
-        const { error } = await supabase.auth.updateUser({ password });
+        if (!userId) {
+            return res.status(401).json({ message: "User ID tidak ditemukan dalam token" });
+        }
+
+        // Gunakan Admin Client untuk update password berdasarkan User ID
+        // Ini tidak butuh session karena pakai Service Role Key
+        const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, { 
+            password: password 
+        });
 
         if (error) throw error;
+        
+        console.log(`[${requestId}] Success: Password for user ${userId} updated!`);
         res.json({ message: "Password berhasil diperbarui" });
     } catch (error) {
+        console.error(`[${requestId}] Error:`, error.message);
         res.status(500).json({ message: error.message });
     }
 });
