@@ -100,13 +100,33 @@ export default function PenggunaTabsAdmin({
         { name: "Owner", href: "/admin/pengguna/owner", count: Owner ?? 0 },
     ];
 
-    const confirmHapus = () => {
+    const confirmHapus = async () => {
         if (!confirmDelete) return;
-        router.delete(`/admin/pengguna/${confirmDelete.id}`, {
-            preserveScroll: true,
-            onSuccess: () => setConfirmDelete(null),
-            onError: () => setConfirmDelete(null),
-        });
+        
+        const targetId = confirmDelete.id_user || confirmDelete.id;
+        
+        try {
+            const response = await axios.delete(
+                `http://localhost:3000/api/admin/delete-admin/${targetId}`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                }
+            );
+
+            if (response.status === 200) {
+                Swal.fire("Berhasil", "Akun admin telah dihapus", "success");
+                setConfirmDelete(null);
+                // Refresh data via Inertia
+                router.reload({ only: ["usersFromBackend", "Admin"] });
+            }
+        } catch (error) {
+            console.error("Delete Admin Error:", error);
+            const msg = error.response?.data?.message || "Gagal menghapus akun admin";
+            Swal.fire("Gagal", msg, "error");
+            setConfirmDelete(null);
+        }
     };
 
     // Header tabel sekarang ada tambahan "FOTO" dengan alignment dan lebar yang sesuai

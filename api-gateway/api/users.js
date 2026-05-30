@@ -284,6 +284,46 @@ router.post("/create-admin", async (req, res) => {
     }
 });
 
+// --- DELETE ADMIN (Admin Only) ---
+router.delete("/delete-admin/:id_user", async (req, res) => {
+    const requestId = Date.now();
+    const { id_user } = req.params;
+    console.log(`\n[${requestId}] === DELETE ADMIN: ${id_user} ===`);
+
+    try {
+        if (!id_user) {
+            return res.status(400).json({ message: "ID User wajib ada" });
+        }
+
+        // 1. Hapus User dari Supabase Auth
+        // Ini akan otomatis menghapus di tabel pengguna jika ada ON DELETE CASCADE
+        // atau jika tidak ada, kita hapus manual setelah ini.
+        const { error: authError } = await supabaseAdmin.auth.admin.deleteUser(id_user);
+
+        if (authError) {
+            console.error(`[${requestId}] Auth Delete Error:`, authError.message);
+            return res.status(400).json({ message: authError.message });
+        }
+
+        // 2. Hapus manual dari tabel pengguna (untuk memastikan jika tidak ada cascade)
+        const { error: dbError } = await supabaseAdmin
+            .from("pengguna")
+            .delete()
+            .eq("id_user", id_user);
+
+        if (dbError) {
+            console.warn(`[${requestId}] DB Delete Warning (Mungkin sudah terhapus oleh cascade):`, dbError.message);
+        }
+
+        console.log(`[${requestId}] Success: Admin ${id_user} deleted!`);
+        return res.json({ message: "Admin berhasil dihapus" });
+
+    } catch (error) {
+        console.error(`[${requestId}] UNEXPECTED ERROR:`, error.message);
+        res.status(500).json({ message: "Terjadi kesalahan sistem" });
+    }
+});
+
 router.get("/all", async (req, res) => {
     const requestId = Date.now();
     console.log(`\n[${requestId}] === GET ALL USERS FOR DASHBOARD ===`);
