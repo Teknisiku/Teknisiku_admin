@@ -228,6 +228,62 @@ router.post("/change-password", async (req, res) => {
     }
 });
 
+// --- CREATE ADMIN (Admin Only) ---
+router.post("/create-admin", async (req, res) => {
+    const requestId = Date.now();
+    console.log(`\n[${requestId}] === CREATE NEW ADMIN ===`);
+
+    try {
+        const { nama, email, password } = req.body;
+
+        if (!nama || !email || !password) {
+            return res.status(400).json({ message: "Nama, Email, dan Password wajib diisi" });
+        }
+
+        // 1. Buat User di Supabase Auth (Gunakan Admin Client agar tidak butuh konfirmasi email)
+        const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
+            email: email,
+            password: password,
+            email_confirm: true, // Langsung konfirmasi biar bisa login
+            user_metadata: { nama: nama }
+        });
+
+        if (authError) {
+            console.error(`[${requestId}] Auth Error:`, authError.message);
+            return res.status(400).json({ message: authError.message });
+        }
+
+        const newUser = authData.user;
+
+        // 2. Update tabel pengguna yang sudah dibuat otomatis oleh trigger Supabase
+        // Kita beri role ADMIN dan nama yang diinput
+        const { data: profile, error: dbError } = await supabaseAdmin
+            .from("pengguna")
+            .update({
+                nama: nama,
+                role: "admin",
+                is_verified: true
+            })
+            .eq("id_user", newUser.id)
+            .select()
+            .single();
+
+        if (dbError) {
+            // Rollback auth user jika insert DB gagal
+            await supabaseAdmin.auth.admin.deleteUser(newUser.id);
+            console.error(`[${requestId}] DB Error:`, dbError.message);
+            return res.status(500).json({ message: "Gagal membuat profil admin di database" });
+        }
+
+        console.log(`[${requestId}] Success: Admin ${email} created!`);
+        return res.status(201).json({ message: "Admin berhasil dibuat", data: profile });
+
+    } catch (error) {
+        console.error(`[${requestId}] UNEXPECTED ERROR:`, error.message);
+        res.status(500).json({ message: "Terjadi kesalahan sistem" });
+    }
+});
+
 router.get("/all", async (req, res) => {
     const requestId = Date.now();
     console.log(`\n[${requestId}] === GET ALL USERS FOR DASHBOARD ===`);

@@ -39,6 +39,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 // Pastikan key 'admin' sesuai dengan yang kamu simpan di AuthController
                 'user' => $request->session()->get('admin'),
+                'token' => $request->session()->get('access_token'), // Tambahkan token di sini
             ],
             // Tambahkan baris ini agar Sidebar.jsx bisa membaca data user di props.user
             'user' => $request->session()->get('user'),

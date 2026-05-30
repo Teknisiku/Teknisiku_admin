@@ -1,5 +1,7 @@
 import React from "react";
 import { Inbox } from "lucide-react";
+import axios from "axios";
+import Swal from "sweetalert2";
 
 export default function DataNotFound({ message = "Data tidak ditemukan" }) {
     return (

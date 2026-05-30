@@ -6,6 +6,8 @@ import SearchBar from "@/Components/SearchBar";
 import Header from "@/Components/Header";
 import Table from "@/Components/Table";
 import DataNotFound from "@/Components/DataNotFound";
+import axios from "axios";
+import Swal from "sweetalert2";
 
 export default function PenggunaTabsAdmin({
     usersFromBackend,
@@ -15,10 +17,54 @@ export default function PenggunaTabsAdmin({
     Owner,
     user,
 }) {
-    const { url } = usePage();
+    const { url, props } = usePage();
+    const token = props.auth?.token;
+    
     const [showAddModal, setShowAddModal] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(null);
     const [searchQuery, setSearchQuery] = useState("");
+
+    // Form State untuk Tambah Admin
+    const [formData, setFormData] = useState({
+        nama: "",
+        email: "",
+        password: "",
+    });
+    const [loading, setLoading] = useState(false);
+
+    const handleSaveAdmin = async () => {
+        if (!formData.nama || !formData.email || !formData.password) {
+            Swal.fire("Gagal", "Semua field wajib diisi", "error");
+            return;
+        }
+
+        setLoading(true);
+        try {
+            const response = await axios.post(
+                "http://localhost:3000/api/admin/create-admin",
+                formData,
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                }
+            );
+
+            if (response.status === 201) {
+                Swal.fire("Berhasil", "Akun admin baru telah dibuat", "success");
+                setShowAddModal(false);
+                setFormData({ nama: "", email: "", password: "" });
+                // Refresh data via Inertia
+                router.reload({ only: ["usersFromBackend", "Admin"] });
+            }
+        } catch (error) {
+            console.error("Create Admin Error:", error);
+            const msg = error.response?.data?.message || "Gagal membuat akun admin";
+            Swal.fire("Gagal", msg, "error");
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const rawData = usersFromBackend ?? [];
 
@@ -231,6 +277,8 @@ export default function PenggunaTabsAdmin({
                         </label>
                         <input
                             type="text"
+                            value={formData.nama}
+                            onChange={(e) => setFormData({ ...formData, nama: e.target.value })}
                             className="w-full bg-[#031225] border border-slate-700 rounded-lg p-3 text-white focus:border-[#ee7711] outline-none text-sm"
                             placeholder="Masukkan nama..."
                         />
@@ -241,6 +289,8 @@ export default function PenggunaTabsAdmin({
                         </label>
                         <input
                             type="email"
+                            value={formData.email}
+                            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                             className="w-full bg-[#031225] border border-slate-700 rounded-lg p-3 text-white focus:border-[#ee7711] outline-none text-sm"
                             placeholder="admin@teknisiku.id"
                         />
@@ -251,6 +301,8 @@ export default function PenggunaTabsAdmin({
                         </label>
                         <input
                             type="password"
+                            value={formData.password}
+                            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                             className="w-full bg-[#031225] border border-slate-700 rounded-lg p-3 text-white focus:border-[#ee7711] outline-none text-sm"
                             placeholder="••••••••"
                         />
@@ -259,11 +311,16 @@ export default function PenggunaTabsAdmin({
                         <button
                             onClick={() => setShowAddModal(false)}
                             className="px-4 py-2 text-sm font-bold text-slate-400 hover:text-white transition-colors"
+                            disabled={loading}
                         >
                             Batal
                         </button>
-                        <button className="px-4 py-2 text-sm font-bold text-white bg-[#ee7711] rounded-lg hover:bg-orange-600">
-                            Simpan Admin
+                        <button 
+                            onClick={handleSaveAdmin}
+                            disabled={loading}
+                            className="px-4 py-2 text-sm font-bold text-white bg-[#ee7711] rounded-lg hover:bg-orange-600 disabled:opacity-50 flex items-center gap-2"
+                        >
+                            {loading ? "Menyimpan..." : "Simpan Admin"}
                         </button>
                     </div>
                 </div>
