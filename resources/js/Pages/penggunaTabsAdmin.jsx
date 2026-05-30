@@ -1,10 +1,11 @@
 import React, { useState, useMemo } from "react";
-import { Link, usePage, router } from "@inertiajs/react";
+import { usePage, router } from "@inertiajs/react";
 import Sidebar from "@/Components/Sidebar";
 import Modal from "@/Components/Modal";
 import SearchBar from "@/Components/SearchBar";
 import Header from "@/Components/Header";
 import Table from "@/Components/Table";
+import TabsBar from "@/Components/TabsBar";
 import axios from "axios";
 import Swal from "sweetalert2";
 import Button from "@/Components/Button";
@@ -142,19 +143,31 @@ export default function PenggunaTabsAdmin({
         return links;
     }, [currentPage, totalPages]);
 
-    const tabs = [
-        { name: "Admin", href: "/admin/pengguna/admin", count: Admin ?? 0 },
+    const navigationTabs = [
         {
-            name: "Pengguna",
+            label: "Admin",
+            href: "/admin/pengguna/admin",
+            count: Admin ?? 0,
+            isActive: url === "/admin/pengguna/admin" || url === "/admin/pengguna",
+        },
+        {
+            label: "Pengguna",
             href: "/admin/pengguna/user",
             count: Pengguna ?? 0,
+            isActive: url === "/admin/pengguna/user",
         },
         {
-            name: "Teknisi",
+            label: "Teknisi",
             href: "/admin/pengguna/teknisi",
             count: Teknisi ?? 0,
+            isActive: url === "/admin/pengguna/teknisi",
         },
-        { name: "Owner", href: "/admin/pengguna/owner", count: Owner ?? 0 },
+        {
+            label: "Owner",
+            href: "/admin/pengguna/owner",
+            count: Owner ?? 0,
+            isActive: url === "/admin/pengguna/owner",
+        },
     ];
 
     const confirmHapus = async () => {
@@ -220,36 +233,9 @@ export default function PenggunaTabsAdmin({
                         </div>
                     </div>
 
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-                        <div className="flex gap-6 border-b border-slate-800 md:border-none">
-                            {tabs.map((tab, index) => {
-                                const isActive =
-                                    url === tab.href ||
-                                    (url === "/admin/pengguna" &&
-                                        tab.name === "Admin");
-                                return (
-                                    <Link
-                                        key={index}
-                                        href={tab.href}
-                                        className={`pb-3 flex items-center gap-2 text-sm font-bold transition-all duration-200 border-b-2 -mb-[2px] ${
-                                            isActive
-                                                ? "text-[#ee7711] border-[#ee7711]"
-                                                : "text-slate-400 border-transparent hover:text-white"
-                                        }`}
-                                    >
-                                        {tab.name}
-                                        <span
-                                            className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
-                                                isActive
-                                                    ? "bg-white text-black"
-                                                    : "bg-slate-800 text-slate-300"
-                                            }`}
-                                        >
-                                            {tab.count}
-                                        </span>
-                                    </Link>
-                                );
-                            })}
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-2">
+                        <div className="flex-1">
+                            <TabsBar tabs={navigationTabs} />
                         </div>
 
                         <div className="w-full md:w-80">

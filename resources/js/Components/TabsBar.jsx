@@ -5,7 +5,7 @@ const TabsBar = ({ tabs }) => {
     // Variable tabs yang diterima berisi: label, count, href, isActive
 
     return (
-        <div className="flex items-center mb-6">
+        <div className="flex items-center p-4">
             {tabs.map((tab, index) => (
                 <Link
                     key={index}
@@ -23,7 +23,7 @@ const TabsBar = ({ tabs }) => {
                     <span className={`ml-2 py-0.5 px-2 rounded-full text-[10px] font-bold ${
                         tab.isActive
                         ? 'bg-blue-100 text-[#ee7711]'
-                        : 'bg-gray-100 text-gray-500 group-hover:bg-gray-200'
+                        : 'bg-gray-800 text-white group-hover:bg-gray-200'
                     }`}>
                         {tab.count ?? 5}
                     </span>
@@ -34,8 +34,7 @@ const TabsBar = ({ tabs }) => {
                     )}
                 </Link>
             ))}
-        </div>
-    );
+        </div>    );
 };
 
 export default TabsBar;
