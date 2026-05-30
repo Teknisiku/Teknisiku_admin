@@ -209,21 +209,34 @@ router.delete("/profile", async (req, res) => {
 });
 
 router.post("/change-password", async (req, res) => {
+    const requestId = Date.now();
+    console.log(`\n[${requestId}] === CHANGE PASSWORD ===`);
+    
     try {
-        const token = req.headers.authorization?.split(" ")[1];
         const { password } = req.body;
+        const userId = req.user?.id;
 
         if (!password)
             return res
                 .status(400)
                 .json({ message: "Password baru wajib diisi" });
 
-        // Update password di Supabase Auth menggunakan token user yang sedang login
-        const { error } = await supabase.auth.updateUser({ password });
+        if (!userId) {
+            return res.status(401).json({ message: "User ID tidak ditemukan dalam token" });
+        }
+
+        // Gunakan Admin Client untuk update password berdasarkan User ID
+        // Ini tidak butuh session karena pakai Service Role Key
+        const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, { 
+            password: password 
+        });
 
         if (error) throw error;
+        
+        console.log(`[${requestId}] Success: Password for user ${userId} updated!`);
         res.json({ message: "Password berhasil diperbarui" });
     } catch (error) {
+        console.error(`[${requestId}] Error:`, error.message);
         res.status(500).json({ message: error.message });
     }
 });
@@ -277,6 +290,46 @@ router.post("/create-admin", async (req, res) => {
 
         console.log(`[${requestId}] Success: Admin ${email} created!`);
         return res.status(201).json({ message: "Admin berhasil dibuat", data: profile });
+
+    } catch (error) {
+        console.error(`[${requestId}] UNEXPECTED ERROR:`, error.message);
+        res.status(500).json({ message: "Terjadi kesalahan sistem" });
+    }
+});
+
+// --- DELETE ADMIN (Admin Only) ---
+router.delete("/delete-admin/:id_user", async (req, res) => {
+    const requestId = Date.now();
+    const { id_user } = req.params;
+    console.log(`\n[${requestId}] === DELETE ADMIN: ${id_user} ===`);
+
+    try {
+        if (!id_user) {
+            return res.status(400).json({ message: "ID User wajib ada" });
+        }
+
+        // 1. Hapus User dari Supabase Auth
+        // Ini akan otomatis menghapus di tabel pengguna jika ada ON DELETE CASCADE
+        // atau jika tidak ada, kita hapus manual setelah ini.
+        const { error: authError } = await supabaseAdmin.auth.admin.deleteUser(id_user);
+
+        if (authError) {
+            console.error(`[${requestId}] Auth Delete Error:`, authError.message);
+            return res.status(400).json({ message: authError.message });
+        }
+
+        // 2. Hapus manual dari tabel pengguna (untuk memastikan jika tidak ada cascade)
+        const { error: dbError } = await supabaseAdmin
+            .from("pengguna")
+            .delete()
+            .eq("id_user", id_user);
+
+        if (dbError) {
+            console.warn(`[${requestId}] DB Delete Warning (Mungkin sudah terhapus oleh cascade):`, dbError.message);
+        }
+
+        console.log(`[${requestId}] Success: Admin ${id_user} deleted!`);
+        return res.json({ message: "Admin berhasil dihapus" });
 
     } catch (error) {
         console.error(`[${requestId}] UNEXPECTED ERROR:`, error.message);
