@@ -231,4 +231,24 @@ router.get("/owner/:ownerId", async (req, res) => {
     }
 });
 
+// 6. [GET] Detail Cabang Berdasarkan ID
+router.get("/:id", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { error: authError } = await getAuthUser(req);
+        if (authError) return res.status(401).json({ message: authError });
+
+        const { data, error } = await supabaseAdmin
+            .from("cabang")
+            .select("*")
+            .eq("id_cabang", id)
+            .single();
+
+        if (error) throw error;
+        res.status(200).json(data);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
 module.exports = router;

@@ -74,7 +74,10 @@ router.get("/user/:userId", isAdmin, async (req, res) => {
             .eq("id_user", userId);
 
         if (deviceError) {
-            console.error(`[Express] DB Error (perangkat):`, deviceError.message);
+            console.error(
+                `[Express] DB Error (perangkat):`,
+                deviceError.message,
+            );
             throw deviceError;
         }
 
@@ -87,15 +90,15 @@ router.get("/user/:userId", isAdmin, async (req, res) => {
 
         if (userError) {
             console.error(`[Express] DB Error (pengguna):`, userError.message);
-            // Jangan throw jika hanya profil yang gagal, biarkan devices tetap terkirim
         }
 
-        console.log(`[Express] Success: Found ${devices?.length || 0} devices for user ${userProfile?.nama || userId}`);
+        console.log(
+            `[Express] Success: Found ${devices?.length || 0} devices for user ${userProfile?.nama || userId}`,
+        );
 
-        // Kembalikan objek gabungan
         res.json({
             user: userProfile || null,
-            devices: devices || []
+            devices: devices || [],
         });
     } catch (err) {
         console.error("[Express Error GET by User]:", err.message);
@@ -105,7 +108,7 @@ router.get("/user/:userId", isAdmin, async (req, res) => {
 
 // [GET] Lihat Perangkat Saya (Milik User Terautentikasi)
 router.get("/my", async (req, res) => {
-    const { data, error } = await supabase
+    const { data, error } = await supabaseAdmin
         .from("perangkat")
         .select("*")
         .eq("id_user", req.user.id);
@@ -115,8 +118,8 @@ router.get("/my", async (req, res) => {
 });
 
 // [GET] Semua Perangkat (Admin)
-router.get("/all", isAdmin, async (req, res) => {
-    const { data, error } = await supabase.from("perangkat").select("*"); 
+router.get("/all", async (req, res) => {
+    const { data, error } = await supabaseAdmin.from("perangkat").select("*");
 
     if (error) return res.status(400).json({ error: error.message });
     res.json(data || []);
@@ -125,10 +128,10 @@ router.get("/all", isAdmin, async (req, res) => {
 // [GET] Detail Perangkat - PAKAI id_perangkat
 router.get("/:id", async (req, res) => {
     const { id } = req.params;
-    const { data, error } = await supabase
+    const { data, error } = await supabaseAdmin
         .from("perangkat")
         .select("*")
-        .eq("id_perangkat", id) 
+        .eq("id_perangkat", id)
         .single();
 
     if (error)
@@ -148,12 +151,12 @@ router.post("/", upload.single("foto_perangkat"), async (req, res) => {
                 .json({ message: "Nama dan Foto Perangkat wajib diisi" });
         }
 
-        // 1. Upload Foto ke Storage
+        // 1. Upload Foto ke Storage (Pakai Admin)
         const fileExt = file.originalname.split(".").pop();
         const fileName = `device-${req.user.id}-${Date.now()}.${fileExt}`;
         const filePath = `gambar/perangkat_foto_perangkat/${fileName}`;
 
-        const { error: upError } = await supabase.storage
+        const { error: upError } = await supabaseAdmin.storage
             .from("teknisiku_storage")
             .upload(filePath, file.buffer, {
                 contentType: file.mimetype,
@@ -162,12 +165,13 @@ router.post("/", upload.single("foto_perangkat"), async (req, res) => {
 
         if (upError) throw upError;
 
-        const { data: urlData } = supabase.storage
+        // Ambil URL (Pakai Admin)
+        const { data: urlData } = supabaseAdmin.storage
             .from("teknisiku_storage")
             .getPublicUrl(filePath);
 
-        // 2. Insert ke Database
-        const { data, error } = await supabase
+        // 2. Insert ke Database (Pakai Admin)
+        const { data, error } = await supabaseAdmin
             .from("perangkat")
             .insert([
                 {
@@ -186,17 +190,20 @@ router.post("/", upload.single("foto_perangkat"), async (req, res) => {
         if (error) throw error;
         res.status(201).json(data[0]);
     } catch (err) {
+        console.error("[Express Error POST]:", err.message);
         res.status(400).json({ error: err.message });
     }
 });
 
-// [POST] Update Perangkat (Handle dari Laravel Post-Spoofing)
+// [POST] Update Perangkat
 router.post("/:id", upload.single("foto_perangkat"), async (req, res) => {
     const { id } = req.params;
     const file = req.file;
 
     try {
-        console.log(`[Express] Request Update untuk ID: ${id}`);
+        console.log(`\n[Express] === UPDATE DEVICE ID: ${id} ===`);
+        console.log(`[Express] Body Received:`, req.body);
+        console.log(`[Express] File Received:`, file ? file.originalname : "NULL");
 
         const allowedFields = [
             "nama",
@@ -209,19 +216,26 @@ router.post("/:id", upload.single("foto_perangkat"), async (req, res) => {
 
         const updates = {};
 
+        // 1. Masukkan field teks biasa
         allowedFields.forEach((field) => {
             if (req.body[field] !== undefined) {
                 updates[field] = req.body[field];
             }
         });
 
-        // 1. Logika Upload Foto
-        if (file) {
+        // 2. Logika Khusus Foto (Prioritas)
+        if (req.body.status_foto === "hapus") {
+            // JIKA USER MINTA HAPUS
+            updates.foto_perangkat = null;
+            console.log(`[Express] Action: DELETING PHOTO`);
+        } else if (file) {
+            // JIKA USER UPLOAD FOTO BARU
+            console.log(`[Express] Action: UPLOADING NEW PHOTO`);
             const fileExt = file.originalname.split(".").pop();
             const fileName = `device-${id}-${Date.now()}.${fileExt}`;
             const filePath = `gambar/perangkat_foto_perangkat/${fileName}`;
 
-            const { error: upError } = await supabase.storage
+            const { error: upError } = await supabaseAdmin.storage
                 .from("teknisiku_storage")
                 .upload(filePath, file.buffer, {
                     contentType: file.mimetype,
@@ -230,14 +244,16 @@ router.post("/:id", upload.single("foto_perangkat"), async (req, res) => {
 
             if (upError) throw upError;
 
-            const { data: urlData } = supabase.storage
+            const { data: urlData } = supabaseAdmin.storage
                 .from("teknisiku_storage")
                 .getPublicUrl(filePath);
 
             updates.foto_perangkat = urlData.publicUrl;
+        } else {
+            console.log(`[Express] Action: KEEP EXISTING PHOTO (NO CHANGE)`);
         }
 
-        // 2. Validasi Status
+        // 3. Validasi Status
         if (updates.status) {
             const allowedStatus = [
                 "normal",
@@ -253,15 +269,13 @@ router.post("/:id", upload.single("foto_perangkat"), async (req, res) => {
         }
 
         if (Object.keys(updates).length === 0) {
-            return res
-                .status(400)
-                .json({
-                    message: "Tidak ada data yang dikirim untuk diperbarui",
-                });
+            return res.status(400).json({
+                message: "Tidak ada data yang dikirim untuk diperbarui",
+            });
         }
 
-        // 3. Update ke Database
-        const { data, error } = await supabase
+        // 3. Update ke Database (Pakai Admin)
+        const { data, error } = await supabaseAdmin
             .from("perangkat")
             .update(updates)
             .eq("id_perangkat", id)
@@ -278,16 +292,16 @@ router.post("/:id", upload.single("foto_perangkat"), async (req, res) => {
         console.log("[Express] Update Berhasil!");
         res.json(data[0]);
     } catch (err) {
-        console.error("[Express Error]:", err.message);
+        console.error("[Express Error Update]:", err.message);
         res.status(500).json({ error: err.message });
     }
 });
 
-// [DELETE] Hapus Perangkat
+// [DELETE] Hapus Perangkat (Pakai Admin)
 router.delete("/:id", async (req, res) => {
     const { id } = req.params;
 
-    const { error } = await supabase
+    const { error } = await supabaseAdmin
         .from("perangkat")
         .delete()
         .eq("id_perangkat", id);
