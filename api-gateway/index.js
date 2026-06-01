@@ -27,6 +27,7 @@ const transaksiRoute = require("./api/transaksi");
 const cabangRoute = require('./api/cabang');
 const jamOperasionalRoutes = require("./api/jam_operasional");
 const laporanRoute = require("./api/laporan");
+const notifikasiRoute = require("./api/notifikasi");
 
 // Gunakan Route
 app.use('/api/auth', authRoutes);  // Semua di auth.js akan diawali /api/auth
@@ -46,6 +47,7 @@ app.use("/api/transaksi", authenticateToken, transaksiRoute);
 app.use('/api/cabang', cabangRoute);
 app.use("/api/jam_operasional", jamOperasionalRoutes);
 app.use("/api/laporan", authenticateToken, laporanRoute);
+app.use("/api/notifikasi", notifikasiRoute);
 
 // Menggunakan '0.0.0.0' agar Express menerima koneksi dari IP mana pun (termasuk emulator)
 app.listen(3000, '0.0.0.0', () => {
