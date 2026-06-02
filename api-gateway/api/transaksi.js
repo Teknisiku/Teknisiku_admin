@@ -35,20 +35,21 @@ router.get("/", async (req, res) => {
         // 3. Bangun Query dengan Join yang lengkap
         let query = supabaseAdmin
             .from("transaksi")
-            .select(
-                `
+            .select(`
                 *,
-                pengguna:id_user (nama, email),
-                perangkat:id_perangkat (nama,merk,model,serial_number,status),
-                cabang:id_cabang (nama_cabang),
-                status_servis: status_servis,
-                total_bayar: total_bayar,
+                pengguna:id_user (nama, no_telp),
+                cabang:id_cabang (nama_cabang, alamat_lengkap),
                 teknisi:id_teknisi (
-                    id_teknisi,
-                    pengguna:id_user (nama)
+                    pengguna:id_user (nama, gambar_profile),
+                    cabang:id_cabang (nama_cabang, alamat_lengkap)
+                ),
+                perangkat:id_perangkat (
+                    nama, 
+                    merk, 
+                    model, 
+                    foto_perangkat
                 )
-            `,
-            )
+            `)
             .order("created_at", { ascending: false });
 
         // LOGIKA: Jika bukan Admin, dia hanya boleh lihat transaksinya sendiri
@@ -67,30 +68,33 @@ router.get("/", async (req, res) => {
 });
 
 // [GET] Detail Transaksi Spesifik
+// [GET] Detail Transaksi Spesifik
 router.get("/:id", async (req, res) => {
     try {
         const { id } = req.params;
         const { data, error } = await supabaseAdmin
             .from("transaksi")
-            .select(
-                `
+            .select(`
                 *,
                 pengguna:id_user (nama, no_telp),
-                perangkat:id_perangkat (*),
                 cabang:id_cabang (nama_cabang, alamat_lengkap),
                 teknisi:id_teknisi (
-                    pengguna:id_user (nama, no_telp)
+                    pengguna:id_user (nama, gambar_profile),
+                    cabang:id_cabang (nama_cabang, alamat_lengkap)
+                ),
+                perangkat:id_perangkat (
+                    nama, 
+                    merk, 
+                    model, 
+                    foto_perangkat
                 )
-            `,
-            )
+            `)
             .eq("id_transaksi", id)
             .single();
 
         if (error) throw error;
         if (!data)
-            return res
-                .status(404)
-                .json({ message: "Transaksi tidak ditemukan" });
+            return res.status(404).json({ message: "Transaksi tidak ditemukan" });
 
         res.status(200).json(data);
     } catch (error) {
