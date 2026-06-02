@@ -68,6 +68,8 @@ Route::middleware('web')->group(function () {
 
         Route::get('/', [DetailTransaksiController::class, 'index']);
 
+        Route::get('/filter/{id}', [DetailTransaksiController::class, 'getByTransaksi']);
+
         Route::post('/', [DetailTransaksiController::class, 'store']);
 
         Route::patch('/{id}', [DetailTransaksiController::class, 'update']);
