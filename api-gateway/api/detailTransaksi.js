@@ -23,6 +23,23 @@ router.get("/", async (req, res) => {
     res.status(200).json(data);
 });
 
+// GET detail transaksi berdasarkan id_transaksi
+router.get("/filter", async (req, res) => {
+    const { id_transaksi } = req.query; // Mengambil dari query string
+
+    const { data, error } = await supabase
+        .from("detail_transaksi")
+        .select("*")
+        .eq("id_transaksi", id_transaksi); // Memfilter berdasarkan id_transaksi
+
+    if (error) {
+        return res.status(500).json({ error: error.message });
+    }
+
+    res.status(200).json(data);
+});
+
+
 // POST tambah detail transaksi
 router.post("/", async (req, res) => {
     const {
