@@ -30,6 +30,22 @@ class DetailTransaksiController extends Controller
             $response->status()
         );
     }
+    // Tambahkan fungsi ini setelah fungsi index()
+    public function getByTransaksi($idTransaksi) // Parameter ini menangkap {id} dari route
+    {
+        $token = session('access_token');
+
+        // Meneruskan request ke Node.js dengan query parameter ?id_transaksi=...
+        $response = Http::withToken($token)
+            ->get("{$this->gatewayUrl}/filter", [
+                'id_transaksi' => $idTransaksi 
+            ]);
+
+        return response()->json(
+            $response->json(),
+            $response->status()
+        );
+    }
 
     // POST
     public function store(Request $request)
