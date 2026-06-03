@@ -17,6 +17,7 @@ use App\Http\Controllers\TransaksiController;
 use App\Http\Controllers\CabangController;
 use App\Http\Controllers\JamOperasionalController;
 use App\Http\Controllers\LaporanController;
+use App\Http\Controllers\NotifikasiController;
 
 Route::middleware('web')->group(function () {
     Route::post('/auth/login', [AuthController::class, 'login']);
@@ -66,6 +67,8 @@ Route::middleware('web')->group(function () {
     Route::prefix('detail-transaksi')->group(function () {
 
         Route::get('/', [DetailTransaksiController::class, 'index']);
+
+        Route::get('/filter/{id}', [DetailTransaksiController::class, 'getByTransaksi']);
 
         Route::post('/', [DetailTransaksiController::class, 'store']);
 
@@ -155,4 +158,20 @@ Route::middleware('web')->group(function () {
     Route::get('/laporan/{id}', [LaporanController::class, 'show']);
     Route::post('/laporan', [LaporanController::class, 'store']);
     Route::delete('/laporan/{id}', [LaporanController::class, 'destroy']);
+
+
+    Route::prefix('notifikasi')->group(function () {
+        // 1. Create / Kirim Notif
+        Route::post('/kirim', [NotifikasiController::class, 'kirimNotifikasi']);
+        
+        // 2. Read / Ambil List Notif per User
+        Route::get('/user/{id_user}', [NotifikasiController::class, 'getNotifikasiByUser']);
+        
+        // 3. Update / Tandai Sudah Dibaca
+        Route::put('/baca/{id}', [NotifikasiController::class, 'tandaiTerbaca']);
+        
+        // 4. Delete / Hapus Notif
+        Route::delete('/hapus/{id}', [NotifikasiController::class, 'hapusNotifikasi']);
+    });
+
 });

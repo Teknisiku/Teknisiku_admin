@@ -398,4 +398,50 @@ router.get("/all", async (req, res) => {
     }
 });
 
+// --- UPDATE FCM TOKEN (Untuk Push Notification Flutter) ---
+router.post("/update-fcm", async (req, res) => {
+    const requestId = Date.now();
+    console.log(`\n[${requestId}] === UPDATE FCM TOKEN ===`);
+
+    try {
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        // 1. Validasi token session dari mobile app
+        const {
+            data: { user },
+            error: authError,
+        } = await supabase.auth.getUser(token);
+        if (authError || !user)
+            return res.status(401).json({ message: "Token Invalid" });
+
+        const { fcm_token } = req.body;
+        if (!fcm_token) {
+            return res.status(400).json({ message: "FCM Token wajib diisi" });
+        }
+
+        console.log(`[${requestId}] Mengupdate FCM Token untuk user: ${user.id}`);
+
+        // 2. Update field fcm_token di tabel 'pengguna'
+        const { data: updatedProfile, error: dbError } = await supabaseAdmin
+            .from("pengguna")
+            .update({ fcm_token: fcm_token })
+            .eq("id_user", user.id)
+            .select()
+            .single();
+
+        if (dbError) throw dbError;
+
+        console.log(`[${requestId}] Success: FCM Token berhasil diperbarui!`);
+        return res.json({
+            message: "FCM Token berhasil diperbarui",
+            data: updatedProfile
+        });
+
+    } catch (error) {
+        console.error(`[${requestId}] ERROR UPDATE FCM Ext:`, error.message);
+        res.status(500).json({ message: error.message });
+    }
+});
+
 module.exports = router;
