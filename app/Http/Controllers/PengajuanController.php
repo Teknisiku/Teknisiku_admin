@@ -175,7 +175,7 @@ class PengajuanController extends Controller
 
         $allCabang = $fetchData('cabang');
         $allToko = $fetchData('toko');
-        $allUsers = $fetchData('users');
+        $allUsers = $fetchData('user/all');
 
         // Cari cabang berdasarkan ID
         $cabang = collect($allCabang)->first(function($c) use ($id) {
@@ -218,21 +218,27 @@ class PengajuanController extends Controller
         $baseUrl = 'http://localhost:3000/api';
         $apiStatus = 'aktif';
 
+        // 1. Ambil detail cabang dulu untuk mendapatkan id_owner
+        $cabangResponse = Http::withToken($token)->get("$baseUrl/cabang/$id");
+        $cabangData = $cabangResponse->json();
+        
+        // 2. Update status cabang menjadi aktif
         $response = Http::withToken($token)
             ->asMultipart()
             ->post("$baseUrl/cabang/update/$id", [
                 'status_approval' => $apiStatus
             ]);
 
-        // dd([
-        //     'target_id' => $id,
-        //     'new_status' => $apiStatus,
-        //     'api_response' => $response->json(),
-        //     'status_code' => $response->status()
-        // ]);
-
         if ($response->successful()) {
-            return redirect()->route('admin.pengajuan')->with('success', 'Cabang berhasil disetujui.');
+            // 3. Jika berhasil, update role pengguna menjadi 'owner'
+            $idOwner = $cabangData['id_owner'] ?? null;
+            if ($idOwner) {
+                Http::withToken($token)->post("$baseUrl/user/update-role/$idOwner", [
+                    'role' => 'owner'
+                ]);
+            }
+
+            return redirect()->route('admin.pengajuan')->with('success', 'Cabang berhasil disetujui dan pengguna telah menjadi Owner.');
         }
 
         return back()->with('error', 'Gagal menyetujui cabang.');

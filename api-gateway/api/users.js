@@ -444,4 +444,24 @@ router.post("/update-fcm", async (req, res) => {
     }
 });
 
+// --- UPDATE ROLE (Admin Only / Gateway Internal) ---
+router.post("/update-role/:id_user", async (req, res) => {
+    const { id_user } = req.params;
+    const { role } = req.body;
+
+    try {
+        const { data, error } = await supabaseAdmin
+            .from("pengguna")
+            .update({ role: role })
+            .eq("id_user", id_user)
+            .select()
+            .single();
+
+        if (error) throw error;
+        return res.json({ message: `Role updated to ${role}`, data });
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+});
+
 module.exports = router;
