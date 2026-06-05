@@ -249,6 +249,7 @@ router.get("/", async (req, res) => {
                 ijazah,
                 sertifikat,
                 ktp,
+                status_aktif,
                 created_at,
                 pengguna (
                     nama,
@@ -296,11 +297,16 @@ router.get("/:id", async (req, res) => {
 router.patch("/:id", async (req, res) => {
     try {
         const { id } = req.params;
-        const { id_cabang, deskripsi } = req.body;
+        const { id_cabang, deskripsi, status_aktif } = req.body;
 
         const updateData = {};
         if (id_cabang) updateData.id_cabang = id_cabang;
         if (deskripsi) updateData.deskripsi = deskripsi;
+        
+        // Pastikan status_aktif diperlakukan sebagai boolean
+        if (status_aktif !== undefined) {
+            updateData.status_aktif = (status_aktif === true || status_aktif === 'true' || status_aktif === 1);
+        }
 
         const { data, error } = await supabaseAdmin
             .from("teknisi")
