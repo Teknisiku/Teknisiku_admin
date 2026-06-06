@@ -72,7 +72,7 @@ router.post("/profile", upload.single("gambar_profile"), async (req, res) => {
         if (authError || !user)
             return res.status(401).json({ message: "Token Invalid" });
 
-        const { nama } = req.body;
+        const { nama, no_telp } = req.body;
         const file = req.file;
         console.log(
             `[${Date.now()}] UpdateProfile - User: ${user.id}, File: ${file ? "Ada" : "Kosong"}`,
@@ -82,6 +82,9 @@ router.post("/profile", upload.single("gambar_profile"), async (req, res) => {
 
         // 1. Definisikan updates. JANGAN masukkan gambar_profile dulu di sini.
         const updates = { nama };
+        if (no_telp !== undefined) {
+            updates.no_telp = no_telp;
+        }
 
         // 2. Jika ada file, upload ke Supabase Storage
         if (file) {

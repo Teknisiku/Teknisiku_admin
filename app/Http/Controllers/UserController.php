@@ -278,6 +278,7 @@ class UserController extends Controller
     {
         $request->validate([
             'nama'           => 'required|string|max:255',
+            'no_telp'        => 'nullable|string|max:20', 
             'gambar_profile' => 'nullable|file|image|mimes:jpeg,png,jpg|max:2048',
         ]);
 
@@ -285,7 +286,10 @@ class UserController extends Controller
         if (!$token) return response()->json(['message' => 'Unauthorized'], 401);
 
         $api     = Http::withToken($token)->asMultipart();
-        $payload = ['nama' => $request->nama];
+        $payload = [
+            'nama'    => $request->nama,
+            'no_telp' => $request->no_telp, 
+        ];
 
         if ($request->hasFile('gambar_profile')) {
             $api = $api->attach(
