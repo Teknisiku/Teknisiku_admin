@@ -21,6 +21,7 @@ const katalogProdukRoutes = require('./api/katalogProduk');
 const tokoRouter = require('./api/toko');
 const platformKategoriRoute = require('./api/platform-kategori');
 const tokoPlatformRoute = require('./api/toko-platform');
+const gambarKonsultasiRoute = require('./api/gambarKonsultasi');
 
 const teknisiRoute = require("./api/teknisi");
 const transaksiRoute = require("./api/transaksi");
@@ -40,6 +41,7 @@ app.use('/api/katalog-produk', authenticateToken, katalogProdukRoutes);
 app.use('/api/toko', tokoRouter);
 app.use('/api/platform-kategori', platformKategoriRoute);
 app.use('/api/toko-platform', tokoPlatformRoute);
+app.use('/api/gambar-konsultasi', authenticateToken, gambarKonsultasiRoute);
 
 app.use('/api/user', authenticateToken, userRoutes);
 app.use("/api/teknisi", teknisiRoute);

@@ -119,6 +119,7 @@ router.post("/", async (req, res) => {
             tipe_antrian,
             total_bayar,
             metode_bayar,
+            deskripsi_konsultasi,
         } = req.body;
 
         // 1. Insert ke tabel transaksi
@@ -129,12 +130,13 @@ router.post("/", async (req, res) => {
                     id_user: user.id,
                     id_perangkat,
                     id_cabang,
-                    id_teknisi,
+                    id_teknisi: id_teknisi || null, // Allow null for technician assignment
                     tipe_antrian,
                     status_servis: "menunggu", // Status awal transaksi
                     total_bayar: total_bayar || 0,
-                    metode_bayar,
+                    metode_bayar: metode_bayar || "cash",
                     kode_qr: `QR-${Date.now()}`,
+                    deskripsi_konsultasi,
                 },
             ])
             .select()
@@ -174,6 +176,7 @@ router.patch("/:id", async (req, res) => {
             "skor_review",
             "komentar_review",
             "gambar_review",
+            "deskripsi_konsultasi",
         ];
 
         // Filter body: Hanya ambil data yang ada di allowedFields
