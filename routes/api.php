@@ -147,6 +147,7 @@ Route::middleware('web')->group(function () {
 
     Route::get('/cabang', [CabangController::class, 'index']);
     Route::post('/cabang', [CabangController::class, 'store']);
+    Route::get('/cabang/{id}/detail', [CabangController::class, 'getDetailWithStats']);
     Route::post('/cabang/{id}', [CabangController::class, 'update']);
     Route::delete('/cabang/{id}', [CabangController::class, 'destroy']);
 
