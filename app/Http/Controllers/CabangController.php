@@ -138,4 +138,16 @@ class CabangController extends Controller
 
         return response()->json($response->json(), $response->status());
     }
+
+
+    public function getDetailWithStats($id)
+    {
+        $token = session('access_token');
+        
+        // Memanggil endpoint baru yang kita buat di Express.js
+        $response = Http::withToken($token)
+            ->get("{$this->gatewayUrl}/{$id}/detail");
+
+        return response()->json($response->json(), $response->status());
+    }
 }
