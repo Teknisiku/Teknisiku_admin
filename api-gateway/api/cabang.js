@@ -251,4 +251,64 @@ router.get("/:id", async (req, res) => {
     }
 });
 
+// [GET] Detail Cabang dengan Statistik (Penghasilan, Rating, Review)
+router.get("/:id/detail", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { error: authError } = await getAuthUser(req);
+        if (authError) return res.status(401).json({ message: authError });
+
+        // 1. Ambil data utama cabang
+        const { data: cabang, error: cabangError } = await supabaseAdmin
+            .from("cabang")
+            .select("*")
+            .eq("id_cabang", id)
+            .single();
+
+        if (cabangError || !cabang) throw new Error("Cabang tidak ditemukan");
+
+        // 2. Ambil semua transaksi terkait cabang ini yang sudah 'selesai'
+        const { data: transaksiList, error: trxError } = await supabaseAdmin
+            .from("transaksi")
+            .select("total_bayar, skor_review, komentar_review, pengguna:id_user(nama)")
+            .eq("id_cabang", id)
+            .eq("status_servis", "selesai"); // Hanya hitung yang selesai
+
+        if (trxError) throw trxError;
+
+        // 3. Kalkulasi Statistik
+        let totalPenghasilan = 0;
+        let totalSkor = 0;
+        let jumlahReview = 0;
+        const reviews = [];
+
+        transaksiList.forEach(t => {
+            totalPenghasilan += Number(t.total_bayar || 0);
+            if (t.skor_review) {
+                totalSkor += t.skor_review;
+                jumlahReview++;
+            }
+            if (t.komentar_review) {
+                reviews.push({
+                    user: t.pengguna?.nama || "User",
+                    comment: t.komentar_review
+                });
+            }
+        });
+
+        const rataRataSkor = jumlahReview > 0 ? (totalSkor / jumlahReview).toFixed(1) : 0;
+
+        // 4. Gabungkan dan kirim response
+        res.status(200).json({
+            ...cabang,
+            total_penghasilan: totalPenghasilan,
+            rata_rata_skor: rataRataSkor,
+            reviews: reviews
+        });
+
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
 module.exports = router;
