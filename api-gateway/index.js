@@ -51,7 +51,7 @@ app.use("/api/transaksi-teknisi", authenticateToken, transaksiTeknisiRoute);
 app.use('/api/cabang', cabangRoute);
 app.use("/api/jam_operasional", jamOperasionalRoutes);
 app.use("/api/laporan", authenticateToken, laporanRoute);
-app.use("/api/notifikasi", notifikasiRoute);
+app.use("/api/notifikasi", notifikasiRoute.router);
 
 // Menggunakan '0.0.0.0' agar Express menerima koneksi dari IP mana pun (termasuk emulator)
 app.listen(3000, '0.0.0.0', () => {

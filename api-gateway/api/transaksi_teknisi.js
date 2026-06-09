@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { createClient } = require("@supabase/supabase-js");
+const { sendNotification } = require("./notifikasi");
 
 const supabase = createClient(
     process.env.SUPABASE_URL,
@@ -63,8 +64,28 @@ router.post("/:id/ambil", async (req, res) => {
             .single();
 
         if (error) throw error;
+
+        // Ambil info teknisi untuk notifikasi
+        const { data: profileTeknisi } = await supabaseAdmin
+            .from("teknisi")
+            .select("pengguna (nama)")
+            .eq("id_teknisi", id_teknisi)
+            .single();
+
+        const namaTeknisi = profileTeknisi?.pengguna?.nama || "Teknisi";
+
+        // Kirim Notifikasi ke User (Pemilik Transaksi)
+        await sendNotification({
+            id_user: trx.id_user,
+            title: "Pesanan Diambil",
+            body: `Pesanan Anda (${trx.perangkat?.nama || 'Perangkat'}) telah diambil oleh ${namaTeknisi}.`,
+            type: "transaksi",
+            relation_id: id
+        });
+
         res.status(200).json({ message: "Pesanan berhasil diambil", data });
     } catch (error) {
+        console.error("Error Ambil Pesanan:", error.message);
         res.status(500).json({ message: error.message });
     }
 });
