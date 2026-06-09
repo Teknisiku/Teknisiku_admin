@@ -11,6 +11,46 @@ const supabase = createClient(
     process.env.SUPABASE_SERVICE_ROLE_KEY // Menggunakan Service Role Key agar bypass RLS
 );
 
+/**
+ * Shared Notification Helper
+ */
+async function sendNotification({ id_user, title, body, type, relation_id }) {
+    try {
+        const { data: newNotif, error: dbError } = await supabase
+            .from("notifikasi")
+            .insert([
+                {
+                    id_user,
+                    title,
+                    body,
+                    type,
+                    relation_id: relation_id || null
+                }
+            ])
+            .select()
+            .single();
+
+        if (dbError) throw dbError;
+
+        // Fetch User FCM Token
+        const { data: userProfile } = await supabase
+            .from("pengguna")
+            .select("fcm_token")
+            .eq("id_user", id_user)
+            .single();
+
+        const fcmToken = userProfile?.fcm_token;
+        if (fcmToken) {
+            console.log(`[FCM] Sending push notification to ${fcmToken}: ${title} - ${body}`);
+        }
+
+        return newNotif;
+    } catch (error) {
+        console.error("Error sending notification:", error.message);
+        throw error;
+    }
+}
+
 // ==========================================
 // 1. ENDPOINT: UPDATE FCM TOKEN (Flutter)
 // ==========================================
@@ -56,30 +96,13 @@ router.post("/kirim", async (req, res) => {
             return res.status(400).json({ message: "Data input notifikasi tidak lengkap" });
         }
 
-        const { data: newNotif, error: dbError } = await supabase
-            .from("notifikasi")
-            .insert([
-                {
-                    id_user,
-                    title,
-                    body,
-                    type,
-                    relation_id: relation_id || null
-                }
-            ])
-            .select()
-            .single();
-
-        if (dbError) throw dbError;
-
-        // --- PLACEHOLDER FCM SIGNAL ---
-        const { data: userProfile } = await supabase
-            .from("pengguna")
-            .select("fcm_token")
-            .eq("id_user", id_user)
-            .single();
-
-        console.log(`[FCM Sinyal] Mengirim push notif ke: ${userProfile?.fcm_token || 'Token Kosong'}`);
+        const newNotif = await sendNotification({
+            id_user,
+            title,
+            body,
+            type,
+            relation_id
+        });
 
         res.status(200).json({
             message: "Notifikasi berhasil disimpan ke database dan diproses!",
@@ -144,23 +167,38 @@ router.put("/baca/:id", async (req, res) => {
 // ==========================================
 router.delete("/hapus/:id", async (req, res) => {
     try {
-        const { id } = req.params; // ID Notifikasi (UUID)
+        const { id } = req.params; 
+        const token = req.headers.authorization?.split(" ")[1];
+        
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
 
+        // Verifikasi user dari token
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token tidak valid" });
+
+        // Hapus dengan filter id_user agar tidak bisa hapus punya orang lain
         const { data, error } = await supabase
             .from("notifikasi")
             .delete()
             .eq("id", id)
+            .eq("id_user", user.id)
             .select();
 
         if (error) throw error;
 
+        if (!data || data.length === 0) {
+            return res.status(404).json({ message: "Notifikasi tidak ditemukan atau bukan milik Anda" });
+        }
+
         res.status(200).json({
-            message: `Notifikasi dengan ID ${id} berhasil dihapus!`,
+            message: `Notifikasi berhasil dihapus!`,
             data: data
         });
     } catch (error) {
+        console.error("Delete Notif Error:", error.message);
         res.status(500).json({ message: error.message });
     }
 });
 
-module.exports = router;
+// Export both router and helper
+module.exports = { router, sendNotification };
