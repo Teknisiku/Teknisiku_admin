@@ -48,7 +48,8 @@ class KatalogProdukController extends Controller
             'estimasi_harga' => 'required|numeric|min:0',
             'stok' => 'required|numeric|min:0',
             'status_produk' => 'required|string',
-            'gambar' => 'required|image|mimes:jpg,jpeg,png|max:2048',
+            'gambar' => 'required|array|max:5',
+            'gambar.*' => 'image|mimes:jpg,jpeg,png|max:2048',
             'garansi' => 'required|string',
         ]);
 
@@ -59,12 +60,13 @@ class KatalogProdukController extends Controller
 
         // Upload gambar
         if ($request->hasFile('gambar')) {
-
-            $pendingRequest->attach(
-                'gambar',
-                file_get_contents($request->file('gambar')),
-                $request->file('gambar')->getClientOriginalName()
-            );
+            foreach ($request->file('gambar') as $index => $file) {
+                $pendingRequest->attach(
+                    'gambar[' . $index . ']', // Nama key untuk array di Node.js
+                    file_get_contents($file->getRealPath()),
+                    $file->getClientOriginalName()
+                );
+            }
         }
 
         $response = $pendingRequest->post(
@@ -108,12 +110,13 @@ class KatalogProdukController extends Controller
 
         // Upload gambar baru
         if ($request->hasFile('gambar')) {
-
-            $pendingRequest->attach(
-                'gambar',
-                file_get_contents($request->file('gambar')),
-                $request->file('gambar')->getClientOriginalName()
-            );
+            foreach ($request->file('gambar') as $index => $file) {
+                $pendingRequest->attach(
+                    'gambar[' . $index . ']', // Nama key untuk array di Node.js
+                    file_get_contents($file->getRealPath()),
+                    $file->getClientOriginalName()
+                );
+            }
         }
 
         $response = $pendingRequest->patch(
