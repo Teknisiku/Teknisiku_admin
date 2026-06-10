@@ -185,63 +185,41 @@ const DetailPengajuan = ({ toko, cabang, owner, fromStatus, auth }) => {
                         </div>
 
                         {/* MODERASI PANEL (Logika Adaptif Tombol) */}
-                        <div className="bg-slate-900/20 border-2 border-dashed border-slate-800 rounded-[2.5rem] p-8">
-                            <h3 className="text-sm font-black text-slate-500 uppercase tracking-[0.2em] mb-6 text-center">Panel Keputusan Admin</h3>
-                            <div className="flex flex-wrap items-center justify-center gap-4">
-
-                                {/* Tombol untuk Tab PENDING */}
-                                {fromStatus === 'pending' && (
-                                    <>
-                                        <button
-                                            disabled={processing}
-                                            onClick={() => openConfirmModal('approved')}
-                                            className="px-8 py-4 bg-green-600 hover:bg-green-500 text-white rounded-2xl font-black text-xs uppercase tracking-widest transition-all shadow-xl shadow-green-900/20 flex items-center gap-3"
-                                        >
-                                            <CheckCircle size={18} /> Setujui Toko
-                                        </button>
-                                        <button
-                                            disabled={processing}
-                                            onClick={() => openConfirmModal('banned')}
-                                            className="px-8 py-4 bg-red-600/10 hover:bg-red-600 text-red-500 hover:text-white border border-red-600/20 rounded-2xl font-black flex text-xs gap-3 uppercase tracking-widest transition-all"
-                                        >
-                                            <XCircle size={18} /> Tolak & Banned
-                                        </button>
-                                    </>
-                                )}
-
-                                {/* Tombol untuk Tab APPROVED */}
-                                {fromStatus === 'approved' && (
+                        {fromStatus === 'pending' && (
+                            <div className="bg-slate-900/20 border-2 border-dashed border-slate-800 rounded-[2.5rem] p-8 text-center">
+                                <h3 className="text-sm font-black text-slate-500 uppercase tracking-[0.2em] mb-6">Panel Keputusan Admin</h3>
+                                <div className="flex flex-wrap items-center justify-center gap-4">
+                                    <button
+                                        disabled={processing}
+                                        onClick={() => openConfirmModal('approved')}
+                                        className="px-8 py-4 bg-green-600 hover:bg-green-500 text-white rounded-2xl font-black text-xs uppercase tracking-widest transition-all shadow-xl shadow-green-900/20 flex items-center gap-3"
+                                    >
+                                        <CheckCircle size={18} /> Setujui Toko
+                                    </button>
                                     <button
                                         disabled={processing}
                                         onClick={() => openConfirmModal('banned')}
-                                        className="px-8 py-4 bg-red-600 hover:bg-red-500 text-white rounded-2xl font-black text-xs uppercase tracking-widest transition-all flex items-center gap-3 shadow-xl shadow-red-900/20"
+                                        className="px-8 py-4 bg-red-600/10 hover:bg-red-600 text-red-500 hover:text-white border border-red-600/20 rounded-2xl font-black flex text-xs gap-3 uppercase tracking-widest transition-all"
                                     >
-                                        <ShieldCheck size={18} /> Cabut Izin & Banned
+                                        <XCircle size={18} /> Tolak & Banned
                                     </button>
-                                )}
-
-                                {/* Tombol untuk Tab BANNED */}
-                                {fromStatus === 'banned' && (
-                                    <>
-                                        <button
-                                            disabled={processing}
-                                            onClick={() => openConfirmModal('approved')}
-                                            className="px-8 py-4 bg-green-600 hover:bg-green-500 text-white rounded-2xl font-black text-xs uppercase tracking-widest transition-all flex items-center gap-3 shadow-xl shadow-green-900/20"
-                                        >
-                                            <CheckCircle size={18} /> Pulihkan (Setujui)
-                                        </button>
-                                        <button
-                                            disabled={processing}
-                                            onClick={() => openConfirmModal('pending')}
-                                            className="px-8 py-4 bg-orange-600/10 hover:bg-orange-600 text-orange-500 hover:text-white border border-orange-600/20 rounded-2xl font-black text-xs uppercase tracking-widest transition-all flex items-center gap-3"
-                                        >
-                                            <Clock size={18} /> Kembalikan ke Pending
-                                        </button>
-                                    </>
-                                )}
-
+                                </div>
                             </div>
-                        </div>
+                        )}
+
+                        {fromStatus !== 'pending' && (
+                            <div className="bg-slate-900/20 border-2 border-dashed border-slate-800 rounded-[2.5rem] p-8 text-center">
+                                <div className="flex flex-col items-center gap-3">
+                                    <ShieldCheck size={48} className={fromStatus === 'approved' ? 'text-green-500/20' : 'text-red-500/20'} />
+                                    <p className="text-slate-500 font-bold text-sm uppercase tracking-widest">
+                                        Status pengajuan ini bersifat permanen
+                                    </p>
+                                    <p className="text-slate-600 text-xs">
+                                        Tindakan moderasi telah dilakukan dan tidak dapat diubah kembali.
+                                    </p>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
             </main>
