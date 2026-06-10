@@ -108,6 +108,16 @@ router.post("/:id/lepas", async (req, res) => {
             .single();
 
         if (error) throw error;
+
+        // Kirim Notifikasi ke User
+        await sendNotification({
+            id_user: trx.id_user,
+            title: "Teknisi Melepas Pesanan",
+            body: `Teknisi telah melepas pesanan Anda (${trx.perangkat?.nama || 'Perangkat'}). Pesanan Anda akan kembali menunggu teknisi lain.`,
+            type: "transaksi",
+            relation_id: id
+        });
+
         res.status(200).json({ message: "Berhasil keluar dari pesanan", data });
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -138,6 +148,15 @@ router.post("/:id/batalkan", async (req, res) => {
             .from("perangkat")
             .update({ status: "Normal" })
             .eq("id_perangkat", trx.id_perangkat);
+
+        // Kirim Notifikasi ke User
+        await sendNotification({
+            id_user: trx.id_user,
+            title: "Pesanan Dibatalkan",
+            body: `Pesanan Anda (${trx.perangkat?.nama || 'Perangkat'}) telah dibatalkan.`,
+            type: "transaksi",
+            relation_id: id
+        });
 
         res.status(200).json({ message: "Pesanan berhasil dibatalkan", data });
     } catch (error) {
@@ -183,6 +202,33 @@ router.post("/:id/lanjutkan", async (req, res) => {
             .from("perangkat")
             .update({ status: nextStatus })
             .eq("id_perangkat", trx.id_perangkat);
+
+        // Mapping Title & Body Notifikasi
+        const statusMap = {
+            "dalam antrian": {
+                title: "Pesanan Dalam Antrian",
+                body: `Pesanan Anda (${trx.perangkat?.nama || 'Perangkat'}) sekarang dalam antrian.`
+            },
+            "dikerjakan": {
+                title: "Pesanan Dikerjakan",
+                body: `Teknisi sedang mengerjakan pesanan Anda (${trx.perangkat?.nama || 'Perangkat'}).`
+            },
+            "selesai": {
+                title: "Pesanan Selesai",
+                body: `Pesanan Anda (${trx.perangkat?.nama || 'Perangkat'}) telah selesai diperbaiki!`
+            }
+        };
+
+        const notifContent = statusMap[nextStatus];
+        if (notifContent) {
+            await sendNotification({
+                id_user: trx.id_user,
+                title: notifContent.title,
+                body: notifContent.body,
+                type: "transaksi",
+                relation_id: id
+            });
+        }
 
         res.status(200).json({ message: `Status berhasil diupdate ke ${nextStatus}`, data });
     } catch (error) {
@@ -252,6 +298,15 @@ router.post("/:id/simpan", async (req, res) => {
             .single();
 
         if (errTrx) throw errTrx;
+
+        // Kirim Notifikasi ke User (Invoice Diperbarui)
+        await sendNotification({
+            id_user: trx.id_user,
+            title: "Invoice Diperbarui",
+            body: `Teknisi telah memperbarui detail biaya untuk pesanan ${trx.perangkat?.nama || 'Perangkat'}. Silakan cek kembali.`,
+            type: "transaksi",
+            relation_id: id
+        });
 
         res.status(200).json({ message: "Pesanan berhasil disimpan", data: updatedTrx });
     } catch (error) {
