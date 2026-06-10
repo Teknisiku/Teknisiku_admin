@@ -19,7 +19,7 @@ async function getTransactionDetail(id_transaksi) {
         .select(`
             *,
             pengguna:id_user (nama, no_telp),
-            cabang:id_cabang (nama_cabang, alamat_lengkap),
+            cabang:id_cabang (id_cabang, nama_cabang, alamat_lengkap, id_toko),
             teknisi:id_teknisi (
                 id_teknisi,
                 pengguna:id_user (nama, gambar_profile)
@@ -154,12 +154,15 @@ router.post("/:id/lanjutkan", async (req, res) => {
         let nextStatus = "";
         switch (trx.status_servis) {
             case "menunggu":
-                nextStatus = "dalam antrian";
+                nextStatus = "menunggu verifikasi";
                 break;
             case "dalam antrian":
                 nextStatus = "dikerjakan";
                 break;
             case "dikerjakan":
+                nextStatus = "menunggu pembayaran";
+                break;
+            case "menunggu pembayaran":
                 nextStatus = "selesai";
                 break;
             default:
@@ -196,7 +199,7 @@ router.post("/:id/simpan", async (req, res) => {
         const trx = await getTransactionDetail(id);
         
         // Cek apakah status mengizinkan perubahan
-        if (trx.status_servis !== "menunggu" && trx.status_servis !== "dikerjakan") {
+        if (trx.status_servis !== "menunggu" && trx.status_servis !== "menunggu verifikasi" && trx.status_servis !== "dikerjakan") {
             return res.status(400).json({ message: "Tidak dapat mengubah pesanan pada status " + trx.status_servis });
         }
 
