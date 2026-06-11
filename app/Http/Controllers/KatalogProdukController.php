@@ -15,9 +15,7 @@ class KatalogProdukController extends Controller
 
     public function __construct()
     {
-        $this->gatewayUrl =
-            env('GATEWAY_URL', 'http://localhost:3000/api')
-            . '/katalog-produk';
+        $this->gatewayUrl = env('GATEWAY_URL', 'http://localhost:3000/api') . '/katalog-produk';
     }
 
     /**
@@ -27,8 +25,7 @@ class KatalogProdukController extends Controller
     {
         $token = session('access_token');
 
-        $response = Http::withToken($token)
-            ->get($this->gatewayUrl);
+        $response = Http::withToken($token)->get($this->gatewayUrl);
 
         return response()->json(
             $response->json(),
@@ -37,7 +34,7 @@ class KatalogProdukController extends Controller
     }
 
     /**
-     * Tambah Katalog Produk
+     * Tambah Katalog Produk (Maksimal 5 Gambar)
      */
     public function store(Request $request)
     {
@@ -48,37 +45,35 @@ class KatalogProdukController extends Controller
             'estimasi_harga' => 'required|numeric|min:0',
             'stok' => 'required|numeric|min:0',
             'status_produk' => 'required|string',
-            'gambar' => 'required|image|mimes:jpg,jpeg,png|max:2048',
+            'gambar' => 'required|array|max:5', // Validasi array maksimal 5
+            'gambar.*' => 'image|mimes:jpg,jpeg,png|max:2048',
             'garansi' => 'required|string',
         ]);
 
         $token = session('access_token');
 
         $pendingRequest = Http::withToken($token)
-            ->asMultipart();
+            ->asMultipart()
+            ->attach('id_cabang', $request->id_cabang)
+            ->attach('nama_produk', $request->nama_produk)
+            ->attach('deskripsi', $request->deskripsi)
+            ->attach('estimasi_harga', $request->estimasi_harga)
+            ->attach('stok', $request->stok)
+            ->attach('status_produk', $request->status_produk)
+            ->attach('garansi', $request->garansi);
 
-        // Upload gambar
+        // Upload banyak gambar ke backend Node.js
         if ($request->hasFile('gambar')) {
-
-            $pendingRequest->attach(
-                'gambar',
-                file_get_contents($request->file('gambar')),
-                $request->file('gambar')->getClientOriginalName()
-            );
+            foreach ($request->file('gambar') as $file) {
+                $pendingRequest->attach(
+                    'gambar', // Diambil oleh Multer array di node.js
+                    file_get_contents($file->getRealPath()),
+                    $file->getClientOriginalName()
+                );
+            }
         }
 
-        $response = $pendingRequest->post(
-            $this->gatewayUrl,
-            [
-                'id_cabang' => $request->id_cabang,
-                'nama_produk' => $request->nama_produk,
-                'deskripsi' => $request->deskripsi,
-                'estimasi_harga' => $request->estimasi_harga,
-                'stok' => $request->stok,
-                'status_produk' => $request->status_produk,
-                'garansi' => $request->garansi,
-            ]
-        );
+        $response = $pendingRequest->post($this->gatewayUrl);
 
         return response()->json(
             $response->json(),
@@ -87,7 +82,7 @@ class KatalogProdukController extends Controller
     }
 
     /**
-     * Update Katalog Produk
+     * Update Katalog Produk (Tambah Gambar Baru - Maksimal 5)
      */
     public function update(Request $request, $id)
     {
@@ -97,36 +92,38 @@ class KatalogProdukController extends Controller
             'estimasi_harga' => 'required|numeric|min:0',
             'stok' => 'required|numeric',
             'status_produk' => 'required|string',
-            'gambar' => 'required|image|mimes:jpg,jpeg,png|max:2048',
+            'gambar' => 'nullable|array|max:5', // Diubah jadi nullable karena edit bersifat opsional
+            'gambar.*' => 'image|mimes:jpg,jpeg,png|max:2048',
             'garansi' => 'required|string',
         ]);
 
         $token = session('access_token');
 
+        // Solusi Utama: Gunakan Spoofing Method Multipart PATCH di PHP
+        // Kita kirim via request POST, tapi disisipkan field '_method' => 'PATCH'
         $pendingRequest = Http::withToken($token)
-            ->asMultipart();
+            ->asMultipart()
+            ->attach('_method', 'PATCH') // Menipu HTTP Client agar bertindak sebagai PATCH
+            ->attach('nama_produk', $request->nama_produk)
+            ->attach('deskripsi', $request->deskripsi)
+            ->attach('estimasi_harga', $request->estimasi_harga)
+            ->attach('stok', $request->stok)
+            ->attach('status_produk', $request->status_produk)
+            ->attach('garansi', $request->garansi);
 
-        // Upload gambar baru
+        // Upload tambahan gambar baru jika ada
         if ($request->hasFile('gambar')) {
-
-            $pendingRequest->attach(
-                'gambar',
-                file_get_contents($request->file('gambar')),
-                $request->file('gambar')->getClientOriginalName()
-            );
+            foreach ($request->file('gambar') as $file) {
+                $pendingRequest->attach(
+                    'gambar', 
+                    file_get_contents($file->getRealPath()),
+                    $file->getClientOriginalName()
+                );
+            }
         }
 
-        $response = $pendingRequest->patch(
-            "{$this->gatewayUrl}/{$id}",
-            [
-                'nama_produk' => $request->nama_produk,
-                'deskripsi' => $request->deskripsi,
-                'estimasi_harga' => $request->estimasi_harga,
-                'stok' => $request->stok,
-                'status_produk' => $request->status_produk,
-                'garansi' => $request->garansi,
-            ]
-        );
+        // Diubah menjadi ->post() karena method asli PATCH sudah ditaruh di dalam attach('_method')
+        $response = $pendingRequest->post("{$this->gatewayUrl}/{$id}");
 
         return response()->json(
             $response->json(),
@@ -141,8 +138,7 @@ class KatalogProdukController extends Controller
     {
         $token = session('access_token');
 
-        $response = Http::withToken($token)
-            ->delete("{$this->gatewayUrl}/{$id}");
+        $response = Http::withToken($token)->delete("{$this->gatewayUrl}/{$id}");
 
         return response()->json(
             $response->json(),
