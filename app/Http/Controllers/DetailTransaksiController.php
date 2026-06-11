@@ -52,11 +52,16 @@ class DetailTransaksiController extends Controller
     {
         $validated = $request->validate([
             'id_transaksi' => 'required|string',
-            'id_katalog_produk' => 'required|string',
+            'id_katalog_jasa' => 'nullable|string',
+            'id_katalog_produk' => 'nullable|string',
             'harga_produk' => 'required|numeric',
             'jumlah' => 'required|numeric'
         ]);
 
+        if (empty($validated['id_katalog_jasa']) && empty($validated['id_katalog_produk'])) {
+            return response()->json(['message' => 'Harus memilih jasa atau produk'], 400);
+        }
+        
         $token = session('access_token');
 
         $response = Http::withToken($token)
