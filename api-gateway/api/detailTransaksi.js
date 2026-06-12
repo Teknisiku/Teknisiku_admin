@@ -25,18 +25,28 @@ router.get("/", async (req, res) => {
 
 // GET detail transaksi berdasarkan id_transaksi
 router.get("/filter", async (req, res) => {
-    const { id_transaksi } = req.query; // Mengambil dari query string
+    const { id_transaksi } = req.query;
 
-    const { data, error } = await supabase
+    const { data: jasa, error: err1 } = await supabase
+        .from("layanan_servis")
+        .select(`harga_jasa, katalog_jasa (nama_layanan)`)
+        .eq("id_transaksi", id_transaksi);
+
+    const { data: produk, error: err2 } = await supabase
         .from("detail_transaksi")
-        .select("*")
-        .eq("id_transaksi", id_transaksi); // Memfilter berdasarkan id_transaksi
+        .select(`harga_produk, jumlah, katalog_produk (nama_produk)`)
+        .eq("id_transaksi", id_transaksi);
 
-    if (error) {
-        return res.status(500).json({ error: error.message });
-    }
+    if (err1 || err2) return res.status(500).json({ error: "Gagal ambil data" });
 
-    res.status(200).json(data);
+    // Gabungkan data
+    const combinedData = [
+        ...jasa.map(item => ({ nama: item.katalog_jasa?.nama_layanan, harga: item.harga_jasa, tipe: 'jasa' })),
+        ...produk.map(item => ({ nama: item.katalog_produk?.nama_produk, harga: item.harga_produk * item.jumlah, tipe: 'produk' }))
+    ];
+
+    // PENTING: Kirim sebagai object agar mudah dibaca Flutter
+    res.status(200).json({ detail_list: combinedData });
 });
 
 
