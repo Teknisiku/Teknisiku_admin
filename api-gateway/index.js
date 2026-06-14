@@ -30,6 +30,7 @@ const jamOperasionalRoutes = require("./api/jam_operasional");
 const laporanRoute = require("./api/laporan");
 const notifikasiRoute = require("./api/notifikasi");
 const transaksiTeknisiRoute = require("./api/transaksi_teknisi");
+const pembayaranRoute = require("./api/pembayaran");
 
 // Gunakan Route
 app.use('/api/auth', authRoutes);  // Semua di auth.js akan diawali /api/auth
@@ -49,6 +50,17 @@ app.use('/api/user', authenticateToken, userRoutes);
 app.use("/api/teknisi", teknisiRoute);
 app.use("/api/transaksi", authenticateToken, transaksiRoute);
 app.use("/api/transaksi-teknisi", authenticateToken, transaksiTeknisiRoute);
+
+// logic pembayaran: notification public, sisanya private
+app.use("/api/pembayaran", (req, res, next) => {
+    console.log(`[PAYMENT ROUTE] Hit: ${req.method} ${req.path}`);
+    // req.path di sini adalah bagian setelah /api/pembayaran
+    if (req.path === "/notification" || req.path === "/notification/") {
+        return next(); // Lewati authenticateToken
+    }
+    return authenticateToken(req, res, next);
+}, pembayaranRoute);
+
 app.use('/api/cabang', cabangRoute);
 app.use("/api/jam_operasional", jamOperasionalRoutes);
 app.use("/api/laporan", authenticateToken, laporanRoute);
