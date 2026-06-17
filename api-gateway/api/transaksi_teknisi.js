@@ -18,11 +18,14 @@ async function getTransactionDetail(id_transaksi) {
         .from("transaksi")
         .select(`
             *,
-            pengguna:id_user (nama, no_telp),
-            cabang:id_cabang (id_cabang, nama_cabang, alamat_lengkap, id_toko),
+            pengguna:id_user (id_user, nama, no_telp, email),
+            cabang:id_cabang (id_cabang, nama_cabang, alamat_lengkap, no_telp_cabang, koordinat_gps),
             teknisi:id_teknisi (
                 id_teknisi,
-                pengguna:id_user (nama, gambar_profile)
+                id_user,
+                id_cabang,
+                pengguna:id_user (id_user, nama, gambar_profile, no_telp),
+                cabang:id_cabang (id_cabang, nama_cabang, alamat_lengkap, no_telp_cabang)
             ),
             perangkat:id_perangkat (*),
             layanan_servis (*, katalog_jasa (*)),

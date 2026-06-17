@@ -37,13 +37,17 @@ router.get("/", async (req, res) => {
             .from("transaksi")
             .select(`
                 *,
-                pengguna:id_user (nama, no_telp),
-                cabang:id_cabang (nama_cabang, alamat_lengkap, koordinat_gps),
+                pengguna:id_user (id_user, nama, no_telp, email),
+                cabang:id_cabang (id_cabang, nama_cabang, alamat_lengkap, no_telp_cabang, koordinat_gps),
                 teknisi:id_teknisi (
-                    pengguna:id_user (nama, gambar_profile),
-                    cabang:id_cabang (nama_cabang, alamat_lengkap)
+                    id_teknisi,
+                    id_user,
+                    id_cabang,
+                    pengguna:id_user (id_user, nama, gambar_profile, no_telp),
+                    cabang:id_cabang (id_cabang, nama_cabang, alamat_lengkap, no_telp_cabang)
                 ),
                 perangkat:id_perangkat (
+                    id_perangkat,
                     nama, 
                     merk, 
                     model, 
@@ -76,13 +80,17 @@ router.get("/:id", async (req, res) => {
             .from("transaksi")
             .select(`
                 *,
-                pengguna:id_user (nama, no_telp),
-                cabang:id_cabang (nama_cabang, alamat_lengkap, koordinat_gps),
+                pengguna:id_user (id_user, nama, no_telp, email),
+                cabang:id_cabang (id_cabang, nama_cabang, alamat_lengkap, no_telp_cabang, koordinat_gps),
                 teknisi:id_teknisi (
-                    pengguna:id_user (nama, gambar_profile),
-                    cabang:id_cabang (nama_cabang, alamat_lengkap)
+                    id_teknisi,
+                    id_user,
+                    id_cabang,
+                    pengguna:id_user (id_user, nama, gambar_profile, no_telp),
+                    cabang:id_cabang (id_cabang, nama_cabang, alamat_lengkap, no_telp_cabang)
                 ),
                 perangkat:id_perangkat (
+                    id_perangkat,
                     nama, 
                     merk, 
                     model, 
