@@ -180,6 +180,79 @@ router.post("/update/:id", upload.single("gambar"), async (req, res) => {
 
         if (error) throw error;
 
+        // SYNC JASA DAN PRODUK JIKA STATUS APPROVAL MENJADI AKTIF
+        if (updateData.status_approval === 'aktif') {
+            const currentCabang = data;
+
+            // 1. Cari Cabang Pusat (Oldest created_at for the same id_toko)
+            const { data: headOffice } = await supabaseAdmin
+                .from("cabang")
+                .select("*")
+                .eq("id_toko", currentCabang.id_toko)
+                .order("created_at", { ascending: true })
+                .limit(1)
+                .single();
+
+            if (headOffice && headOffice.id_cabang !== currentCabang.id_cabang) {
+                // 2. Hapus Jasa dan Produk lama di cabang ini (jika ada)
+                await supabaseAdmin.from("katalog_jasa").delete().eq("id_cabang", currentCabang.id_cabang);
+                
+                const { data: oldProducts } = await supabaseAdmin
+                    .from("katalog_produk")
+                    .select("id_katalog_produk")
+                    .eq("id_cabang", currentCabang.id_cabang);
+                
+                if (oldProducts && oldProducts.length > 0) {
+                    const oldProdIds = oldProducts.map(p => p.id_katalog_produk);
+                    await supabaseAdmin.from("katalog_produk_gambar").delete().in("id_katalog_produk", oldProdIds);
+                    await supabaseAdmin.from("katalog_produk").delete().eq("id_cabang", currentCabang.id_cabang);
+                }
+
+                // 3. Copy Jasa dari Cabang Pusat
+                const { data: services } = await supabaseAdmin
+                    .from("katalog_jasa")
+                    .select("*")
+                    .eq("id_cabang", headOffice.id_cabang);
+
+                if (services && services.length > 0) {
+                    const servicesToInsert = services.map(s => {
+                        const { id_katalog_jasa, created_at, ...rest } = s;
+                        return { ...rest, id_cabang: currentCabang.id_cabang };
+                    });
+                    await supabaseAdmin.from("katalog_jasa").insert(servicesToInsert);
+                }
+
+                // 4. Copy Produk dari Cabang Pusat (Stok 0)
+                const { data: products } = await supabaseAdmin
+                    .from("katalog_produk")
+                    .select("*, katalog_produk_gambar(*)")
+                    .eq("id_cabang", headOffice.id_cabang);
+
+                if (products && products.length > 0) {
+                    for (const p of products) {
+                        const { id_katalog_produk, created_at, katalog_produk_gambar, ...rest } = p;
+                        const { data: newProd, error: prodErr } = await supabaseAdmin
+                            .from("katalog_produk")
+                            .insert({
+                                ...rest,
+                                id_cabang: currentCabang.id_cabang,
+                                stok: 0
+                            })
+                            .select()
+                            .single();
+
+                        if (!prodErr && newProd && katalog_produk_gambar && katalog_produk_gambar.length > 0) {
+                            const imagesToInsert = katalog_produk_gambar.map(img => ({
+                                id_katalog_produk: newProd.id_katalog_produk,
+                                url_gambar: img.url_gambar
+                            }));
+                            await supabaseAdmin.from("katalog_produk_gambar").insert(imagesToInsert);
+                        }
+                    }
+                }
+            }
+        }
+
         res.status(200).json({
             message: "Data cabang berhasil diperbarui",
             data: data,
