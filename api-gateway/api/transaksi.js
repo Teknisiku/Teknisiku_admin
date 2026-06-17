@@ -38,7 +38,7 @@ router.get("/", async (req, res) => {
             .select(`
                 *,
                 pengguna:id_user (id_user, nama, no_telp, email),
-                cabang:id_cabang (id_cabang, nama_cabang, alamat_lengkap, no_telp_cabang, koordinat_gps),
+                cabang:id_cabang (id_cabang, id_toko, nama_cabang, alamat_lengkap, no_telp_cabang, koordinat_gps),
                 teknisi:id_teknisi (
                     id_teknisi,
                     id_user,
@@ -51,7 +51,8 @@ router.get("/", async (req, res) => {
                     nama, 
                     merk, 
                     model, 
-                    foto_perangkat
+                    foto_perangkat,
+                    status
                 )
             `)
             .order("created_at", { ascending: false });
@@ -81,7 +82,7 @@ router.get("/:id", async (req, res) => {
             .select(`
                 *,
                 pengguna:id_user (id_user, nama, no_telp, email),
-                cabang:id_cabang (id_cabang, nama_cabang, alamat_lengkap, no_telp_cabang, koordinat_gps),
+                cabang:id_cabang (id_cabang, id_toko, nama_cabang, alamat_lengkap, no_telp_cabang, koordinat_gps),
                 teknisi:id_teknisi (
                     id_teknisi,
                     id_user,
@@ -94,7 +95,8 @@ router.get("/:id", async (req, res) => {
                     nama, 
                     merk, 
                     model, 
-                    foto_perangkat
+                    foto_perangkat,
+                    status
                 )
             `)
             .eq("id_transaksi", id)
@@ -218,18 +220,39 @@ router.patch("/:id", async (req, res) => {
 
         // 2. SINKRONISASI: Jika status_servis ikut diupdate, update juga tabel Perangkat
         if (updateData.status_servis) {
+            let deviceStatus = "normal";
+            switch (updateData.status_servis) {
+                case "menunggu":
+                case "menunggu verifikasi":
+                    deviceStatus = "menunggu";
+                    break;
+                case "dalam antrian":
+                    deviceStatus = "dalam antrian";
+                    break;
+                case "dikerjakan":
+                    deviceStatus = "dikerjakan";
+                    break;
+                case "menunggu pembayaran":
+                    deviceStatus = "selesai";
+                    break;
+                case "selesai":
+                case "dibatalkan":
+                    deviceStatus = "normal";
+                    break;
+                default:
+                    deviceStatus = "normal";
+            }
+
             const { error: deviceError } = await supabaseAdmin
                 .from("perangkat")
-                .update({ status: updateData.status_servis })
-                .eq("id_perangkat", data.id_perangkat); // id_perangkat didapat dari hasil select update tadi
+                .update({ status: deviceStatus })
+                .eq("id_perangkat", data.id_perangkat);
 
             if (deviceError) {
                 console.error(
                     "Gagal sinkron status perangkat:",
                     deviceError.message,
                 );
-                // Kita tidak throw error di sini agar response transaksi tetap sukses
-                // tapi kita beri log untuk debugging
             }
         }
 
@@ -271,11 +294,11 @@ router.delete("/:id", async (req, res) => {
 
         if (deleteError) throw deleteError;
 
-        // 3. Update status perangkat kembali ke 'Normal'
+        // 3. Update status perangkat kembali ke 'normal'
         // (Asumsi: Jika transaksi dihapus/dibatalkan, perangkat dianggap tidak lagi diservis)
         await supabaseAdmin
             .from("perangkat")
-            .update({ status: "Normal" })
+            .update({ status: "normal" })
             .eq("id_perangkat", trx.id_perangkat);
 
         res.status(200).json({

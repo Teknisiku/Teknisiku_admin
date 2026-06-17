@@ -19,7 +19,7 @@ async function getTransactionDetail(id_transaksi) {
         .select(`
             *,
             pengguna:id_user (id_user, nama, no_telp, email),
-            cabang:id_cabang (id_cabang, nama_cabang, alamat_lengkap, no_telp_cabang, koordinat_gps),
+            cabang:id_cabang (id_cabang, id_toko, nama_cabang, alamat_lengkap, no_telp_cabang, koordinat_gps),
             teknisi:id_teknisi (
                 id_teknisi,
                 id_user,
@@ -146,10 +146,10 @@ router.post("/:id/batalkan", async (req, res) => {
 
         if (error) throw error;
 
-        // Sync status perangkat
+        // Sync status perangkat: Dibatalkan -> normal
         await supabaseAdmin
             .from("perangkat")
-            .update({ status: "Normal" })
+            .update({ status: "normal" })
             .eq("id_perangkat", trx.id_perangkat);
 
         // Kirim Notifikasi ke User
@@ -174,18 +174,28 @@ router.post("/:id/lanjutkan", async (req, res) => {
         const trx = await getTransactionDetail(id);
 
         let nextStatus = "";
+        let deviceStatus = "";
+
         switch (trx.status_servis) {
             case "menunggu":
                 nextStatus = "menunggu verifikasi";
+                deviceStatus = "menunggu"; // Draft & Verif -> menunggu
+                break;
+            case "menunggu verifikasi":
+                nextStatus = "dalam antrian";
+                deviceStatus = "dalam antrian"; // Antri -> dalam antrian
                 break;
             case "dalam antrian":
                 nextStatus = "dikerjakan";
+                deviceStatus = "dikerjakan"; // Proses -> dikerjakan
                 break;
             case "dikerjakan":
                 nextStatus = "menunggu pembayaran";
+                deviceStatus = "selesai"; // Bayar -> selesai
                 break;
             case "menunggu pembayaran":
                 nextStatus = "selesai";
+                deviceStatus = "normal"; // Selesai -> normal
                 break;
             default:
                 return res.status(400).json({ message: "Tidak bisa melanjutkan dari status " + trx.status_servis });
@@ -203,7 +213,7 @@ router.post("/:id/lanjutkan", async (req, res) => {
         // Sync status perangkat
         await supabaseAdmin
             .from("perangkat")
-            .update({ status: nextStatus })
+            .update({ status: deviceStatus })
             .eq("id_perangkat", trx.id_perangkat);
 
         // Mapping Title & Body Notifikasi
@@ -216,9 +226,13 @@ router.post("/:id/lanjutkan", async (req, res) => {
                 title: "Pesanan Dikerjakan",
                 body: `Teknisi sedang mengerjakan pesanan Anda (${trx.perangkat?.nama || 'Perangkat'}).`
             },
+            "menunggu pembayaran": {
+                title: "Pengerjaan Selesai",
+                body: `Pesanan Anda (${trx.perangkat?.nama || 'Perangkat'}) telah selesai diperbaiki! Silakan lakukan pembayaran.`
+            },
             "selesai": {
                 title: "Pesanan Selesai",
-                body: `Pesanan Anda (${trx.perangkat?.nama || 'Perangkat'}) telah selesai diperbaiki!`
+                body: `Terima kasih! Pesanan Anda (${trx.perangkat?.nama || 'Perangkat'}) telah selesai.`
             }
         };
 

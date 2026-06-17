@@ -118,6 +118,32 @@ router.post("/update-fcm", async (req, res) => {
 });
 
 // ==========================================
+// 1.1 ENDPOINT: DELETE FCM TOKEN (Logout)
+// ==========================================
+router.post("/delete-fcm", async (req, res) => {
+    try {
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token tidak valid" });
+
+        const { error } = await supabase
+            .from("pengguna")
+            .update({ fcm_token: null })
+            .eq("id_user", user.id);
+
+        if (error) throw error;
+
+        res.status(200).json({
+            message: "FCM Token berhasil dihapus!"
+        });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// ==========================================
 // 2. ENDPOINT: CREATE / KIRIM NOTIFIKASI (Laravel Admin)
 // ==========================================
 router.post("/kirim", async (req, res) => {
