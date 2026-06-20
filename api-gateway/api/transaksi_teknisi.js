@@ -307,6 +307,23 @@ router.post("/:id/simpan", async (req, res) => {
             detail_transaksi.forEach(item => total += (Number(item.harga_produk) * Number(item.jumlah)));
         }
 
+        // TAMBAHKAN BIAYA ANTRIAN TOKO
+        const idToko = trx.cabang?.id_toko;
+        if (idToko) {
+            const { data: settings } = await supabaseAdmin
+                .from("tipe_antrian_toko")
+                .select("*")
+                .eq("id_toko", idToko)
+                .single();
+            
+            if (settings) {
+                const isExpress = trx.tipe_antrian === "express";
+                total += Number(isExpress ? settings.harga_express : settings.harga_regular);
+            } else if (trx.tipe_antrian === "express") {
+                total += 25000; // Default fallback
+            }
+        }
+
         const { data: updatedTrx, error: errTrx } = await supabaseAdmin
             .from("transaksi")
             .update({ total_bayar: total })

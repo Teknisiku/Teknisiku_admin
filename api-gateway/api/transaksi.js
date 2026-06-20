@@ -73,7 +73,6 @@ router.get("/", async (req, res) => {
 });
 
 // [GET] Detail Transaksi Spesifik
-// [GET] Detail Transaksi Spesifik
 router.get("/:id", async (req, res) => {
     try {
         const { id } = req.params;
@@ -106,6 +105,24 @@ router.get("/:id", async (req, res) => {
         if (!data)
             return res.status(404).json({ message: "Transaksi tidak ditemukan" });
 
+        // AMBIL PENGATURAN ANTRIAN TOKO
+        const idToko = data.cabang?.id_toko;
+        if (idToko) {
+            const { data: antrianSettings } = await supabaseAdmin
+                .from("tipe_antrian_toko")
+                .select("*")
+                .eq("id_toko", idToko)
+                .single();
+            
+            data.antrian_settings = antrianSettings || {
+                harga_regular: 0,
+                estimasi_regular: "2-4 Hari",
+                harga_express: 25000,
+                estimasi_express: "< 1 Hari",
+                is_express_active: false
+            };
+        }
+
         res.status(200).json(data);
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -132,7 +149,30 @@ router.post("/", async (req, res) => {
             deskripsi_konsultasi,
         } = req.body;
 
-        // 1. Insert ke tabel transaksi
+        // 1. Ambil id_toko dari cabang untuk menentukan harga antrian
+        const { data: cabang } = await supabaseAdmin
+            .from("cabang")
+            .select("id_toko")
+            .eq("id_cabang", id_cabang)
+            .single();
+
+        let initialTotal = total_bayar || 0;
+        if (cabang?.id_toko) {
+            const { data: settings } = await supabaseAdmin
+                .from("tipe_antrian_toko")
+                .select("*")
+                .eq("id_toko", cabang.id_toko)
+                .single();
+            
+            if (settings) {
+                const isExpress = tipe_antrian === "express";
+                initialTotal += Number(isExpress ? settings.harga_express : settings.harga_regular);
+            } else if (tipe_antrian === "express") {
+                initialTotal += 25000;
+            }
+        }
+
+        // 2. Insert ke tabel transaksi
         const { data: newTransaksi, error: insertError } = await supabaseAdmin
             .from("transaksi")
             .insert([
@@ -143,7 +183,7 @@ router.post("/", async (req, res) => {
                     id_teknisi: id_teknisi || null, // Allow null for technician assignment
                     tipe_antrian,
                     status_servis: "menunggu", // Status awal transaksi
-                    total_bayar: total_bayar || 0,
+                    total_bayar: initialTotal,
                     metode_bayar: metode_bayar || "cash",
                     kode_qr: `QR-${Date.now()}`,
                     deskripsi_konsultasi,
