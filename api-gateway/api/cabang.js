@@ -41,19 +41,69 @@ const getAuthUser = async (req) => {
     return { user };
 };
 
-// 1. [GET] List Semua Cabang
+// 1. [GET] List Cabang Aktif dengan Rating Asli
 router.get("/", async (req, res) => {
     try {
         const { error: authError } = await getAuthUser(req);
         if (authError) return res.status(401).json({ message: authError });
 
-        const { data, error } = await supabaseAdmin
+        // Ambil cabang yang aktif & disetujui, join dengan toko
+        const { data: cabangList, error } = await supabaseAdmin
             .from("cabang")
-            .select("*")
+            .select("*, toko:id_toko(nama_toko, logo_toko, deskripsi)")
+            .eq("status_approval", "aktif")
+            .eq("status_toko", true)
             .order("created_at", { ascending: false });
 
         if (error) throw error;
-        res.status(200).json(data);
+
+        if (!cabangList || cabangList.length === 0) {
+            return res.status(200).json([]);
+        }
+
+        // Ambil rating asli dari transaksi untuk setiap cabang
+        const cabangIds = cabangList.map(c => c.id_cabang);
+        const { data: reviews, error: reviewError } = await supabaseAdmin
+            .from("transaksi")
+            .select("id_cabang, skor_review")
+            .in("id_cabang", cabangIds)
+            .not("skor_review", "is", null);
+
+        const reviewMap = {};
+        if (!reviewError && reviews) {
+            reviews.forEach(r => {
+                if (!reviewMap[r.id_cabang]) reviewMap[r.id_cabang] = { total: 0, count: 0 };
+                reviewMap[r.id_cabang].total += r.skor_review;
+                reviewMap[r.id_cabang].count++;
+            });
+        }
+
+        // Map flatten toko & rating
+        const result = cabangList.map(c => {
+            const tokoInfo = c.toko || {};
+            const ratingData = reviewMap[c.id_cabang];
+            const avgRating = ratingData ? (ratingData.total / ratingData.count) : 0;
+            return {
+                id_cabang: c.id_cabang,
+                id_toko: c.id_toko,
+                id_owner: c.id_owner,
+                nama_cabang: c.nama_cabang,
+                no_telp_cabang: c.no_telp_cabang,
+                alamat_lengkap: c.alamat_lengkap,
+                koordinat_gps: c.koordinat_gps,
+                gambar: c.gambar,
+                status_toko: c.status_toko,
+                status_approval: c.status_approval,
+                created_at: c.created_at,
+                updated_at: c.updated_at,
+                nama_toko: tokoInfo.nama_toko || null,
+                logo_toko: tokoInfo.logo_toko || null,
+                deskripsi_toko: tokoInfo.deskripsi || null,
+                rating: avgRating > 0 ? avgRating.toFixed(1) : null,
+            };
+        });
+
+        res.status(200).json(result);
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
@@ -115,6 +165,90 @@ router.post("/", upload.single("gambar"), async (req, res) => {
             message: "Cabang berhasil ditambahkan",
             data: data,
         });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// ─── [GET] Brand Summary (Rating & Review per Toko) ───
+// Harus ditempatkan sebelum route /:id agar tidak bentrok
+router.get("/brand-summary", async (req, res) => {
+    try {
+        const { error: authError } = await getAuthUser(req);
+        if (authError) return res.status(401).json({ message: authError });
+
+        // Ambil semua cabang aktif dengan info toko
+        const { data: cabangList, error } = await supabaseAdmin
+            .from("cabang")
+            .select("id_cabang, id_toko, gambar, created_at, toko:id_toko(nama_toko, logo_toko, deskripsi)")
+            .eq("status_approval", "aktif")
+            .eq("status_toko", true)
+            .order("created_at", { ascending: true });
+
+        if (error) throw error;
+
+        if (!cabangList || cabangList.length === 0) {
+            return res.status(200).json([]);
+        }
+
+        // Group by toko (data sudah terurut created_at ascending)
+        const tokoMap = {};
+        cabangList.forEach(c => {
+            const idToko = c.id_toko;
+            if (!tokoMap[idToko]) {
+                const tokoInfo = c.toko || {};
+                tokoMap[idToko] = {
+                    id_toko: idToko,
+                    nama_toko_asli: tokoInfo.nama_toko || "",
+                    logo_toko: tokoInfo.logo_toko || "",
+                    deskripsi: tokoInfo.deskripsi || "",
+                    gambar: c.gambar || "",            // gambar cabang pertama (created_at terendah)
+                    total_cabang: 0,
+                    cabang_ids: [],
+                };
+            }
+            tokoMap[idToko].total_cabang++;
+            tokoMap[idToko].cabang_ids.push(c.id_cabang);
+        });
+
+        // Ambil semua review untuk semua cabang terkait
+        const allCabangIds = Object.values(tokoMap).flatMap(t => t.cabang_ids);
+        const { data: reviews, error: reviewError } = await supabaseAdmin
+            .from("transaksi")
+            .select("id_cabang, skor_review")
+            .in("id_cabang", allCabangIds)
+            .not("skor_review", "is", null);
+
+        // Map skor per cabang
+        const skorPerCabang = {};
+        if (!reviewError && reviews) {
+            reviews.forEach(r => {
+                if (!skorPerCabang[r.id_cabang]) skorPerCabang[r.id_cabang] = [];
+                skorPerCabang[r.id_cabang].push(r.skor_review);
+            });
+        }
+
+        // Hitung agregat per toko
+        const result = Object.values(tokoMap).map(t => {
+            let totalSkor = 0;
+            let totalReviews = 0;
+            t.cabang_ids.forEach(cId => {
+                const scores = skorPerCabang[cId] || [];
+                scores.forEach(s => { totalSkor += s; totalReviews++; });
+            });
+            return {
+                id_toko: t.id_toko,
+                nama_toko_asli: t.nama_toko_asli,
+                logo_toko: t.logo_toko,
+                deskripsi: t.deskripsi,
+                gambar: t.gambar,
+                total_cabang: t.total_cabang,
+                rating: totalReviews > 0 ? (totalSkor / totalReviews).toFixed(1) : "0",
+                review_count: totalReviews.toString(),
+            };
+        });
+
+        res.status(200).json(result);
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
