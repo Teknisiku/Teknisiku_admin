@@ -313,11 +313,18 @@ router.get("/:id", async (req, res) => {
 
         const { data, error } = await supabaseAdmin
             .from("cabang")
-            .select("*")
+            .select("*, toko:id_toko(nama_toko, logo_toko, deskripsi)")
             .eq("id_cabang", id)
             .single();
 
         if (error) throw error;
+
+        const tokoInfo = data.toko || {};
+        data.nama_toko = tokoInfo.nama_toko || null;
+        data.logo_toko = tokoInfo.logo_toko || null;
+        data.deskripsi_toko = tokoInfo.deskripsi || null;
+        delete data.toko;
+
         res.status(200).json(data);
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -334,7 +341,7 @@ router.get("/:id/detail", async (req, res) => {
         // 1. Ambil data utama cabang
         const { data: cabang, error: cabangError } = await supabaseAdmin
             .from("cabang")
-            .select("*")
+            .select("*, toko:id_toko(nama_toko, logo_toko, deskripsi)")
             .eq("id_cabang", id)
             .single();
 
@@ -343,9 +350,14 @@ router.get("/:id/detail", async (req, res) => {
         // 2. Ambil semua transaksi terkait cabang ini yang sudah 'selesai'
         const { data: transaksiList, error: trxError } = await supabaseAdmin
             .from("transaksi")
-            .select("total_bayar, skor_review, komentar_review, pengguna:id_user(nama)")
+            .select(`
+                total_bayar, skor_review, komentar_review, gambar_review,
+                pengguna:id_user(nama, gambar_profile),
+                layanan_servis(id_layanan_servis, katalog_jasa(nama_layanan)),
+                detail_transaksi(id_detail_transaksi, katalog_produk(nama_produk))
+            `)
             .eq("id_cabang", id)
-            .eq("status_servis", "selesai"); // Hanya hitung yang selesai
+            .eq("status_servis", "selesai");
 
         if (trxError) throw trxError;
 
@@ -353,6 +365,8 @@ router.get("/:id/detail", async (req, res) => {
         let totalPenghasilan = 0;
         let totalSkor = 0;
         let jumlahReview = 0;
+        let jumlahPuas = 0;
+        let jumlahTidakPuas = 0;
         const reviews = [];
 
         transaksiList.forEach(t => {
@@ -360,22 +374,47 @@ router.get("/:id/detail", async (req, res) => {
             if (t.skor_review) {
                 totalSkor += t.skor_review;
                 jumlahReview++;
+                if (t.skor_review > 2) {
+                    jumlahPuas++;
+                } else {
+                    jumlahTidakPuas++;
+                }
             }
             if (t.komentar_review) {
+                const layananList = (t.layanan_servis || []).map(ls => ls.katalog_jasa?.nama_layanan).filter(Boolean);
+                const produkList = (t.detail_transaksi || []).map(dt => dt.katalog_produk?.nama_produk).filter(Boolean);
                 reviews.push({
                     user: t.pengguna?.nama || "User",
-                    comment: t.komentar_review
+                    gambar_profile: t.pengguna?.gambar_profile || null,
+                    comment: t.komentar_review,
+                    skor_review: t.skor_review || null,
+                    gambar_review: t.gambar_review || null,
+                    layanan: layananList,
+                    produk: produkList
                 });
             }
         });
 
         const rataRataSkor = jumlahReview > 0 ? (totalSkor / jumlahReview).toFixed(1) : 0;
+        const persenPuas = jumlahReview > 0 ? ((jumlahPuas / jumlahReview) * 100).toFixed(0) : 0;
 
         // 4. Gabungkan dan kirim response
+        const tokoInfo = cabang.toko || {};
+        const namaToko = tokoInfo.nama_toko || null;
+        const logo_toko = tokoInfo.logo_toko || null;
+        const deskripsi = tokoInfo.deskripsi || null;
+        delete cabang.toko;
+
         res.status(200).json({
             ...cabang,
+            nama_toko: namaToko,
+            logo_toko: logo_toko,
+            deskripsi_toko: deskripsi,
             total_penghasilan: totalPenghasilan,
             rata_rata_skor: rataRataSkor,
+            jumlah_puas: jumlahPuas,
+            jumlah_tidak_puas: jumlahTidakPuas,
+            persen_puas: Number(persenPuas),
             reviews: reviews
         });
 
