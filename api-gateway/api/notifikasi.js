@@ -224,6 +224,38 @@ router.put("/baca/:id", async (req, res) => {
 });
 
 // ==========================================
+// 4.1 ENDPOINT: DELETE ALL NOTIFIKASI
+// ==========================================
+router.delete("/hapus-semua", async (req, res) => {
+    try {
+        const token = req.headers.authorization?.split(" ")[1];
+        
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        // Verifikasi user dari token
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token tidak valid" });
+
+        // Hapus semua notifikasi milik user tersebut
+        const { data, error } = await supabase
+            .from("notifikasi")
+            .delete()
+            .eq("id_user", user.id)
+            .select();
+
+        if (error) throw error;
+
+        res.status(200).json({
+            message: `Semua notifikasi berhasil dihapus!`,
+            data: data
+        });
+    } catch (error) {
+        console.error("Delete All Notif Error:", error.message);
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// ==========================================
 // 5. ENDPOINT: DELETE NOTIFIKASI
 // ==========================================
 router.delete("/hapus/:id", async (req, res) => {
