@@ -189,6 +189,10 @@ router.post("/:id/lanjutkan", async (req, res) => {
                 nextStatus = "dikerjakan";
                 deviceStatus = "dikerjakan"; // Proses -> dikerjakan
                 break;
+            case "verifikasi_perubahan":
+                nextStatus = "dikerjakan";
+                deviceStatus = "dikerjakan"; // Tetap dikerjakan
+                break;
             case "dikerjakan":
                 nextStatus = "menunggu pembayaran";
                 deviceStatus = "selesai"; // Bayar -> selesai
@@ -226,6 +230,7 @@ router.post("/:id/lanjutkan", async (req, res) => {
                 title: "Pesanan Dikerjakan",
                 body: `Teknisi sedang mengerjakan pesanan Anda (${trx.perangkat?.nama || 'Perangkat'}).`
             },
+
             "menunggu pembayaran": {
                 title: "Pengerjaan Selesai",
                 body: `Pesanan Anda (${trx.perangkat?.nama || 'Perangkat'}) telah selesai diperbaiki! Silakan lakukan pembayaran.`
@@ -245,6 +250,20 @@ router.post("/:id/lanjutkan", async (req, res) => {
                 type: "transaksi",
                 relation_id: id
             });
+        }
+
+        // Jika berasal dari verifikasi_perubahan → dikerjakan, beri tahu teknisi
+        if (trx.status_servis === "verifikasi_perubahan" && nextStatus === "dikerjakan") {
+            const teknisiUserId = trx.teknisi?.id_user;
+            if (teknisiUserId) {
+                await sendNotification({
+                    id_user: teknisiUserId,
+                    title: "Perubahan Disetujui",
+                    body: `Pengguna telah menyetujui perubahan biaya untuk ${trx.perangkat?.nama || 'Perangkat'}. Silakan lanjutkan pengerjaan.`,
+                    type: "transaksi",
+                    relation_id: id
+                });
+            }
         }
 
         res.status(200).json({ message: `Status berhasil diupdate ke ${nextStatus}`, data });
@@ -333,16 +352,40 @@ router.post("/:id/simpan", async (req, res) => {
 
         if (errTrx) throw errTrx;
 
-        // Kirim Notifikasi ke User (Invoice Diperbarui)
-        await sendNotification({
-            id_user: trx.id_user,
-            title: "Invoice Diperbarui",
-            body: `Teknisi telah memperbarui detail biaya untuk pesanan ${trx.perangkat?.nama || 'Perangkat'}. Silakan cek kembali.`,
-            type: "transaksi",
-            relation_id: id
-        });
+        // CEK: Jika status sedang "dikerjakan", ubah ke "verifikasi_perubahan"
+        // Teknisi mengubah item saat pengerjaan → perlu persetujuan pengguna
+        if (trx.status_servis === "dikerjakan") {
+            const { data: verifTrx, error: verifError } = await supabaseAdmin
+                .from("transaksi")
+                .update({ status_servis: "verifikasi_perubahan" })
+                .eq("id_transaksi", id)
+                .select()
+                .single();
 
-        res.status(200).json({ message: "Pesanan berhasil disimpan", data: updatedTrx });
+            if (verifError) throw verifError;
+
+            // Kirim Notifikasi ke User (Minta Persetujuan)
+            await sendNotification({
+                id_user: trx.id_user,
+                title: "Perubahan Biaya Perlu Disetujui",
+                body: `Teknisi mengubah rincian biaya untuk ${trx.perangkat?.nama || 'Perangkat'}. Silakan periksa dan setujui perubahan.`,
+                type: "transaksi",
+                relation_id: id
+            });
+
+            res.status(200).json({ message: "Perubahan disimpan, menunggu persetujuan pengguna", data: verifTrx });
+        } else {
+            // Kirim Notifikasi ke User (Invoice Diperbarui)
+            await sendNotification({
+                id_user: trx.id_user,
+                title: "Invoice Diperbarui",
+                body: `Teknisi telah memperbarui detail biaya untuk pesanan ${trx.perangkat?.nama || 'Perangkat'}. Silakan cek kembali.`,
+                type: "transaksi",
+                relation_id: id
+            });
+
+            res.status(200).json({ message: "Pesanan berhasil disimpan", data: updatedTrx });
+        }
     } catch (error) {
         console.error("Error Simpan Pesanan:", error.message);
         res.status(500).json({ message: error.message });

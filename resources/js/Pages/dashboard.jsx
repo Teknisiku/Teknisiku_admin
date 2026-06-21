@@ -344,7 +344,7 @@ export default function Dashboard() {
 
                                         if (["selesai", "sudah diambil"].includes(status)) {
                                             variant = "success";
-                                        } else if (["sedang dikerjakan", "menunggu konfirmasi"].includes(status)) {
+                                        } else if (["sedang dikerjakan", "menunggu konfirmasi", "verifikasi_perubahan"].includes(status)) {
                                             variant = "warning";
                                         } else if (["dibatalkan", "gagal"].includes(status)) {
                                             variant = "danger";

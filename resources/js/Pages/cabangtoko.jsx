@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { Head, usePage, router } from "@inertiajs/react";
+import axios from "axios";
 
 import Sidebar from "@/Components/Sidebar";
 import Header from "@/Components/Header";
@@ -13,11 +14,41 @@ import { Eye, MapPin, Users, FilterX, ArrowUpRight } from "lucide-react";
 
 export default function CabangToko() {
     // Props dari Laravel/Inertia
-    const { daftarCabang = [], id_toko = "", error = null } = usePage().props;
+    const { props } = usePage();
+    const { daftarCabang = [], id_toko = "", error = null } = props;
+    const token = props.auth?.token;
 
     const [search, setSearch] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
+    const [statusMap, setStatusMap] = useState({});
     const itemsPerPage = 10;
+
+    // Fetch status buka/tutup untuk setiap cabang
+    useEffect(() => {
+        const fetchStatus = async () => {
+            try {
+                const response = await axios.get(
+                    "http://localhost:3000/api/jam_operasional/status",
+                    { headers: { Authorization: `Bearer ${token}` } }
+                );
+                const data = response.data || [];
+                const map = {};
+                data.forEach((item) => {
+                    map[item.id_cabang] = item;
+                });
+                setStatusMap(map);
+            } catch (err) {
+                console.error("Failed to fetch status:", err);
+            }
+        };
+
+        if (token) {
+            fetchStatus();
+            // Refresh status every minute
+            const interval = setInterval(fetchStatus, 60000);
+            return () => clearInterval(interval);
+        }
+    }, [token]);
 
     // Filter pencarian frontend
     const filteredCabang = useMemo(() => {
@@ -151,10 +182,24 @@ export default function CabangToko() {
                                 </td>
 
                                 <td className="p-4">
-                                    <div>
+                                    <div className="flex items-center gap-3">
                                         <p className="text-white font-bold text-sm tracking-wide">
                                             {row.nama_cabang || "-"}
                                         </p>
+                                        {statusMap[row.id_cabang] && (
+                                            <Badge
+                                                variant={
+                                                    statusMap[row.id_cabang].is_open
+                                                        ? "success"
+                                                        : "danger"
+                                                }
+                                            >
+                                                {statusMap[row.id_cabang].is_open
+                                                    ? "BUKA"
+                                                    : "TUTUP"}
+                                            </Badge>
+                                        )}
+                                        
                                         {row.id_toko && (
                                             <button
                                                 onClick={() =>

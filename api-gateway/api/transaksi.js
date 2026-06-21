@@ -1,6 +1,9 @@
 const express = require("express");
 const router = express.Router();
 const { createClient } = require("@supabase/supabase-js");
+const multer = require("multer");
+const { v4: uuidv4 } = require("uuid");
+const sharp = require("sharp");
 
 const supabase = createClient(
     process.env.SUPABASE_URL,
@@ -10,6 +13,9 @@ const supabaseAdmin = createClient(
     process.env.SUPABASE_URL,
     process.env.SUPABASE_SERVICE_ROLE_KEY,
 );
+
+const storage = multer.memoryStorage();
+const upload = multer({ storage: storage });
 
 // [GET] List Transaksi (Otomatis Filter sesuai Role/User)
 router.get("/", async (req, res) => {
@@ -270,6 +276,7 @@ router.patch("/:id", async (req, res) => {
                     deviceStatus = "dalam antrian";
                     break;
                 case "dikerjakan":
+                case "verifikasi_perubahan":
                     deviceStatus = "dikerjakan";
                     break;
                 case "menunggu pembayaran":
@@ -347,6 +354,159 @@ router.delete("/:id", async (req, res) => {
         });
     } catch (error) {
         console.error("Delete Transaksi Error:", error.message);
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// [PATCH] Simpan/Edit Review (dengan batas 3 hari untuk edit)
+router.patch("/:id/review", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        const { skor_review, komentar_review, gambar_review } = req.body;
+
+        const { data: existing, error: findError } = await supabaseAdmin
+            .from("transaksi")
+            .select("skor_review, updated_at, created_at")
+            .eq("id_transaksi", id)
+            .single();
+
+        if (findError || !existing) {
+            return res.status(404).json({ message: "Transaksi tidak ditemukan" });
+        }
+
+        // Jika edit review (sudah ada review sebelumnya), cek batas 3 hari
+        if (existing.skor_review != null) {
+            const reviewTime = new Date(existing.updated_at || existing.created_at);
+            const now = new Date();
+            const diffDays = (now - reviewTime) / (1000 * 60 * 60 * 24);
+            if (diffDays > 3) {
+                return res.status(403).json({
+                    message: "Batas waktu edit review telah berakhir (3 hari)",
+                });
+            }
+        }
+
+        const updateData = {};
+        if (skor_review !== undefined) updateData.skor_review = skor_review;
+        if (komentar_review !== undefined) updateData.komentar_review = komentar_review;
+        if (gambar_review !== undefined) updateData.gambar_review = gambar_review;
+
+        if (Object.keys(updateData).length === 0) {
+            return res.status(400).json({ message: "Tidak ada data yang dikirim" });
+        }
+
+        const { data, error } = await supabaseAdmin
+            .from("transaksi")
+            .update(updateData)
+            .eq("id_transaksi", id)
+            .select()
+            .single();
+
+        if (error) throw error;
+
+        res.status(200).json({
+            message: "Review berhasil disimpan",
+            data: data,
+        });
+    } catch (error) {
+        console.error("Update Review Error:", error.message);
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// [DELETE] Hapus Review (dengan batas 3 hari)
+router.delete("/:id/review", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        const { data: existing, error: findError } = await supabaseAdmin
+            .from("transaksi")
+            .select("skor_review, updated_at, created_at")
+            .eq("id_transaksi", id)
+            .single();
+
+        if (findError || !existing) {
+            return res.status(404).json({ message: "Transaksi tidak ditemukan" });
+        }
+
+        if (existing.skor_review == null) {
+            return res.status(400).json({ message: "Tidak ada review untuk dihapus" });
+        }
+
+        const reviewTime = new Date(existing.updated_at || existing.created_at);
+        const now = new Date();
+        const diffDays = (now - reviewTime) / (1000 * 60 * 60 * 24);
+        if (diffDays > 3) {
+            return res.status(403).json({
+                message: "Batas waktu hapus review telah berakhir (3 hari)",
+            });
+        }
+
+        const { data, error } = await supabaseAdmin
+            .from("transaksi")
+            .update({
+                skor_review: null,
+                komentar_review: null,
+                gambar_review: null,
+            })
+            .eq("id_transaksi", id)
+            .select()
+            .single();
+
+        if (error) throw error;
+
+        res.status(200).json({
+            message: "Review berhasil dihapus",
+            data: data,
+        });
+    } catch (error) {
+        console.error("Delete Review Error:", error.message);
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// [POST] Upload Review Gambar
+router.post("/:id/upload-review-gambar", upload.single("gambar"), async (req, res) => {
+    try {
+        const { id } = req.params;
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        const file = req.file;
+        if (!file) return res.status(400).json({ message: "Tidak ada gambar yang diunggah" });
+
+        const buffer = await sharp(file.buffer)
+            .resize(1200, null, { withoutEnlargement: true })
+            .jpeg({ quality: 80 })
+            .toBuffer();
+
+        const fileName = `${id}-${uuidv4()}.jpg`;
+        const filePath = `gambar/review_gambar/${fileName}`;
+
+        const { error: storageError } = await supabaseAdmin.storage
+            .from("teknisiku_storage")
+            .upload(filePath, buffer, {
+                contentType: "image/jpeg",
+                upsert: true,
+            });
+
+        if (storageError) throw storageError;
+
+        const { data: urlData } = supabaseAdmin.storage
+            .from("teknisiku_storage")
+            .getPublicUrl(filePath);
+
+        res.status(200).json({
+            message: "Gambar review berhasil diunggah",
+            url: urlData.publicUrl,
+        });
+    } catch (error) {
+        console.error("Upload Review Gambar Error:", error.message);
         res.status(500).json({ message: error.message });
     }
 });
