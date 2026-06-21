@@ -44,7 +44,7 @@ router.get("/", async (req, res) => {
             .select(`
                 *,
                 pengguna:id_user (id_user, nama, no_telp, email),
-                cabang:id_cabang (id_cabang, id_toko, nama_cabang, alamat_lengkap, no_telp_cabang, koordinat_gps),
+                cabang:id_cabang (id_cabang, id_toko, nama_cabang, alamat_lengkap, no_telp_cabang, koordinat_gps, toko:id_toko (logo_toko, nama_toko)),
                 teknisi:id_teknisi (
                     id_teknisi,
                     id_user,
@@ -87,7 +87,7 @@ router.get("/:id", async (req, res) => {
             .select(`
                 *,
                 pengguna:id_user (id_user, nama, no_telp, email),
-                cabang:id_cabang (id_cabang, id_toko, nama_cabang, alamat_lengkap, no_telp_cabang, koordinat_gps),
+                cabang:id_cabang (id_cabang, id_toko, nama_cabang, alamat_lengkap, no_telp_cabang, koordinat_gps, toko:id_toko (logo_toko, nama_toko)),
                 teknisi:id_teknisi (
                     id_teknisi,
                     id_user,
