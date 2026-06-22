@@ -64,7 +64,8 @@ router.post(
                 estimasi_harga,
                 stok,
                 status_produk,
-                garansi
+                garansi,
+                spesifikasi
             } = req.body;
 
             if (!req.files || req.files.length === 0) {
@@ -109,7 +110,8 @@ router.post(
                     stok: parseInt(stok, 10),
                     status_produk,
                     gambar: gambarUrlUtama,
-                    garansi
+                    garansi,
+                    spesifikasi: spesifikasi || null
                 }])
                 .select();
 
@@ -160,8 +162,6 @@ router.patch(
             delete updates.updated_at;
 
             // ── FIX: Parse gambar_lama_tetap sebelum dihapus ──────
-            // Flutter mengirim JSON string array URL gambar lama
-            // yang ingin DIPERTAHANKAN oleh owner
             let gambarLamaTetap = [];
             if (updates.gambar_lama_tetap) {
                 try {
@@ -181,6 +181,9 @@ router.patch(
             }
             if (updates.stok !== undefined) {
                 updates.stok = parseInt(updates.stok, 10);
+            }
+            if (updates.spesifikasi !== undefined) {
+                updates.spesifikasi = updates.spesifikasi || null;
             }
 
             // Upload gambar baru jika ada
@@ -208,8 +211,6 @@ router.patch(
             }
 
             // ── FIX UTAMA: Gabung gambar lama + gambar baru ───────
-            // gambarLamaTetap = URL gambar lama yang tidak dihapus owner
-            // semuaUrlGambarBaru = URL gambar baru yang baru diupload
             const semuaGambarFinal = [...gambarLamaTetap, ...semuaUrlGambarBaru];
 
             if (semuaGambarFinal.length === 0) {
@@ -230,7 +231,6 @@ router.patch(
             const urlGambarEksis = (gambarEksis || []).map(g => g.url_gambar);
 
             // Cari URL gambar yang perlu DIHAPUS dari DB
-            // = gambar yang ada di DB tapi tidak ada di gambarLamaTetap
             const urlUntukDihapus = urlGambarEksis.filter(
                 url => !gambarLamaTetap.includes(url)
             );
