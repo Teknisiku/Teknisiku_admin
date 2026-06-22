@@ -90,4 +90,51 @@ class JamOperasionalController extends Controller
 
         return response()->json($response->json(), $response->status());
     }
+
+    /**
+     * Get Jam Operasional by Cabang (7 days)
+     */
+    public function getByCabang(Request $request, $id_cabang)
+    {
+        $token = $request->bearerToken() ?? session('access_token');
+        if (!$token) return response()->json(['message' => 'Unauthorized'], 401);
+
+        $response = Http::withToken($token)
+            ->get("http://localhost:3000/api/jam_operasional/cabang/{$id_cabang}");
+
+        return response()->json($response->json(), $response->status());
+    }
+
+    /**
+     * Bulk Upsert Jam Operasional by Cabang (7 days)
+     * @bodyParam days array Required Array of { hari, jam_buka, jam_tutup, is_libur }
+     */
+    public function bulkUpdate(Request $request, $id_cabang)
+    {
+        $token = $request->bearerToken() ?? session('access_token');
+        if (!$token) return response()->json(['message' => 'Unauthorized'], 401);
+
+        $response = Http::withToken($token)
+            ->post("http://localhost:3000/api/jam_operasional/cabang/{$id_cabang}", $request->all());
+
+        return response()->json($response->json(), $response->status());
+    }
+
+    /**
+     * Get Status Buka/Tutup untuk semua cabang
+     */
+    public function status(Request $request)
+    {
+        $token = $request->bearerToken() ?? session('access_token');
+        if (!$token) return response()->json(['message' => 'Unauthorized'], 401);
+
+        $idCabang = $request->query('id_cabang');
+        $url = "http://localhost:3000/api/jam_operasional/status";
+        if ($idCabang) {
+            $url .= "?id_cabang={$idCabang}";
+        }
+
+        $response = Http::withToken($token)->get($url);
+        return response()->json($response->json(), $response->status());
+    }
 }

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Head, usePage } from "@inertiajs/react";
 import Sidebar from "@/Components/Sidebar";
 import {
@@ -19,10 +19,13 @@ import {
     FileText,
     Activity,
     TrendingUp,
-    Calendar,
-    ArrowRight,
 } from "lucide-react";
 import Header from "@/Components/Header";
+import Table from "@/Components/Table";
+import SearchBar from "@/Components/SearchBar";
+import Pagination from "@/Components/Pagination";
+import Copyright from "@/Components/Copyright";
+import Badge from "@/Components/Badge";
 
 export default function Dashboard() {
     const {
@@ -34,6 +37,11 @@ export default function Dashboard() {
         growthData,
         roleData,
     } = usePage().props;
+
+    const [search, setSearch] = useState("");
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 5;
+
     const formatCurrency = (value) => {
         return new Intl.NumberFormat("id-ID", {
             style: "currency",
@@ -73,21 +81,71 @@ export default function Dashboard() {
         },
     ];
 
+    const filteredTransactions = latestTransactions?.filter((trx) =>
+        trx.kode_qr?.toLowerCase().includes(search.toLowerCase()) ||
+        trx.pengguna?.nama?.toLowerCase().includes(search.toLowerCase()) ||
+        trx.cabang?.nama_cabang?.toLowerCase().includes(search.toLowerCase())
+    ) || [];
+
+    // Pagination Logic
+    const totalItems = filteredTransactions.length;
+    const totalPages = Math.ceil(totalItems / itemsPerPage);
+    const indexOfLastItem = currentPage * itemsPerPage;
+    const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+    const currentItems = filteredTransactions.slice(indexOfFirstItem, indexOfLastItem);
+
+    const handlePageChange = (page) => {
+        if (page >= 1 && page <= totalPages) {
+            setCurrentPage(page);
+        }
+    };
+
+    // Construct Manual Links for Pagination Component
+    const paginationLinks = [];
+    paginationLinks.push({
+        url: null,
+        label: "&laquo; Previous",
+        active: false,
+        page: currentPage > 1 ? currentPage - 1 : undefined,
+    });
+
+    for (let i = 1; i <= totalPages; i++) {
+        paginationLinks.push({
+            url: null,
+            label: i.toString(),
+            active: i === currentPage,
+            page: i,
+        });
+    }
+
+    paginationLinks.push({
+        url: null,
+        label: "Next &raquo;",
+        active: false,
+        page: currentPage < totalPages ? currentPage + 1 : undefined,
+    });
+
+    const tableHeaders = [
+        { name: "Invoice", width: "20%" },
+        { name: "Pelanggan", width: "25%" },
+        { name: "Lokasi", width: "25%" },
+        { name: "Total", width: "15%" },
+        { name: "Status", align: "center", width: "15%" },
+    ];
+
     return (
         <div className="flex min-h-screen bg-[#020b17] text-slate-300">
             <Head title="Dashboard Utama" />
             <Sidebar />
 
             <main className="flex-1 p-8 space-y-8 overflow-y-auto">
-                {/* Header Section sesuai SS */}
-
                 <Header
                     title="Dashboard Utama"
                     subtitle="Pantau metrik utama platform TeknisiKu."
                     backRoute={null}
                 />
 
-                {/* 1. Stat Cards - Gaya TeknisiKu */}
+                {/* 1. Stat Cards */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                     {stats.map((stat, i) => (
                         <div
@@ -107,7 +165,6 @@ export default function Dashboard() {
                                     {stat.value}
                                 </h2>
                             </div>
-                            {/* Decorative Sparkline Lookalike */}
                             <Activity
                                 size={80}
                                 className="absolute -right-4 -bottom-4 text-white opacity-[0.02] -rotate-12"
@@ -116,7 +173,7 @@ export default function Dashboard() {
                     ))}
                 </div>
 
-                {/* 2. Charts Section - Clean Modern */}
+                {/* 2. Charts Section */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div className="lg:col-span-2 bg-[#031225] border border-slate-800/60 p-6 rounded-[28px] shadow-xl">
                         <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-6 flex items-center gap-2">
@@ -232,86 +289,92 @@ export default function Dashboard() {
                     </div>
                 </div>
 
-                {/* 3. Recent Activity - Sesuai SS Tabel */}
-                <div className="bg-[#031225] border border-slate-800/60 rounded-[28px] overflow-hidden shadow-xl">
-                    <div className="p-6 border-b border-slate-800/50 flex justify-between items-center">
+                {/* 3. Recent Activity */}
+                <div className="space-y-4">
+                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                         <h3 className="text-xs font-black text-white flex items-center gap-2 uppercase tracking-widest italic">
                             <span className="w-1 h-4 bg-[#ee7711] rounded-full" />{" "}
                             Transaksi Terkini
                         </h3>
-                        <button className="bg-[#ee7711]/10 text-[#ee7711] border border-[#ee7711]/20 px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-tighter hover:bg-[#ee7711] hover:text-white transition-all">
-                            EXPORT DATA
-                        </button>
+                        <div className="w-full md:w-72">
+                            <SearchBar
+                                value={search}
+                                onChange={(val) => {
+                                    setSearch(val);
+                                    setCurrentPage(1);
+                                }}
+                                placeholder="Cari invoice atau pelanggan..."
+                            />
+                        </div>
                     </div>
 
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left">
-                            <thead>
-                                <tr className="text-[10px] font-black text-slate-600 uppercase tracking-widest">
-                                    <th className="px-8 py-4">Invoice</th>
-                                    <th className="px-8 py-4">Pelanggan</th>
-                                    <th className="px-8 py-4">Lokasi</th>
-                                    <th className="px-8 py-4">Total</th>
-                                    <th className="px-8 py-4 text-center">
-                                        Status
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-800/30">
-                                {latestTransactions?.length > 0 ? (
-                                    latestTransactions.map((trx, idx) => (
-                                        <tr
-                                            key={idx}
-                                            className="hover:bg-white/5 transition-colors group"
-                                        >
-                                            <td className="px-8 py-5">
-                                                <span className="text-xs font-black text-[#ee7711]">
-                                                    #{trx.kode_qr || "BAUBEWB"}
-                                                </span>
-                                            </td>
-                                            <td className="px-8 py-5">
-                                                <p className="text-xs font-medium text-white tracking-tighter">
-                                                    {trx.pengguna?.nama ||
-                                                        "RIKO GEMBEL"}
-                                                </p>
-                                            </td>
-                                            <td className="px-8 py-5 flex items-center gap-2 text-slate-500">
-                                                <MapPin size={12} />
-                                                <span className="text-[10px] font-bold">
-                                                    {trx.cabang?.nama_cabang ||
-                                                        "Apple Center Tembalang"}
-                                                </span>
-                                            </td>
-                                            <td className="px-8 py-5">
-                                                <span className="text-xs font-black text-white tracking-tight">
-                                                    {formatCurrency(
-                                                        trx.total_bayar ||
-                                                            1500000,
-                                                    )}
-                                                </span>
-                                            </td>
-                                            <td className="px-8 py-5 text-center">
-                                                <span className="bg-[#ee7711]/10 text-[#ee7711] border border-[#ee7711]/20 px-3 py-1 rounded-md text-[9px] font-black uppercase tracking-tighter">
-                                                    DALAM ANTRIAN
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    ))
-                                ) : (
-                                    <tr>
-                                        <td
-                                            colSpan={5}
-                                            className="py-20 text-center text-slate-600 italic text-xs"
-                                        >
-                                            Belum ada data transaksi untuk
-                                            ditampilkan.
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                    <Table
+                        headers={tableHeaders}
+                        data={currentItems}
+                        renderRow={(trx, idx) => (
+                            <>
+                                <td className="px-4 py-5">
+                                    <span className="text-xs font-black text-[#ee7711]">
+                                        #{trx.kode_qr || "BAUBEWB"}
+                                    </span>
+                                </td>
+                                <td className="px-4 py-5">
+                                    <p className="text-xs font-medium text-white tracking-tighter">
+                                        {trx.pengguna?.nama || "RIKO GEMBEL"}
+                                    </p>
+                                </td>
+                                <td className="px-4 py-5">
+                                    <div className="flex items-center gap-2 text-slate-500">
+                                        <MapPin size={12} />
+                                        <span className="text-[10px] font-bold">
+                                            {trx.cabang?.nama_cabang ||
+                                                "Apple Center Tembalang"}
+                                        </span>
+                                    </div>
+                                </td>
+                                <td className="px-4 py-5">
+                                    <span className="text-xs font-black text-white tracking-tight">
+                                        {formatCurrency(trx.total_bayar || 1500000)}
+                                    </span>
+                                </td>
+                                <td className="px-4 py-5 text-center">
+                                    {(() => {
+                                        const status = trx.status_servis?.toLowerCase() || "unknown";
+                                        let variant = "primary";
+
+                                        if (["selesai", "sudah diambil"].includes(status)) {
+                                            variant = "success";
+                                        } else if (["sedang dikerjakan", "menunggu konfirmasi", "verifikasi_perubahan"].includes(status)) {
+                                            variant = "warning";
+                                        } else if (["dibatalkan", "gagal"].includes(status)) {
+                                            variant = "danger";
+                                        } else if (["dalam antrian"].includes(status)) {
+                                            variant = "primary";
+                                        }
+
+                                        return (
+                                            <Badge variant={variant}>
+                                                {trx.status_servis || "MENUNGGU"}
+                                            </Badge>
+                                        );
+                                    })()}
+                                </td>
+                            </>
+                        )}
+                    />
+
+                    {totalItems > itemsPerPage && (
+                        <Pagination
+                            links={paginationLinks}
+                            onPageChange={handlePageChange}
+                            totalItems={totalItems}
+                            from={indexOfFirstItem + 1}
+                            to={Math.min(indexOfLastItem, totalItems)}
+                        />
+                    )}
                 </div>
+
+                <Copyright />
             </main>
         </div>
     );

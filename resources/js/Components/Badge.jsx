@@ -1,6 +1,6 @@
 import React from "react";
 
-const Badge = ({ children, variant = "primary" }) => {
+const Badge = ({ children, variant = "primary", icon: Icon }) => {
 
     const variants = {
         primary:
@@ -18,18 +18,23 @@ const Badge = ({ children, variant = "primary" }) => {
 
     return (
         <span
+            title={children}
             className={`
-                inline-flex items-center
+                inline-flex items-center gap-1.5
                 px-3 py-1
                 rounded-full
                 text-[10px]
                 font-black
                 uppercase
                 tracking-wider
+                cursor-help
                 ${variants[variant]}
             `}
         >
-            {children}
+            {Icon && <Icon size={10} className="shrink-0" />}
+            <span className="truncate max-w-[80px] block">
+                {children}
+            </span>
         </span>
     );
 };

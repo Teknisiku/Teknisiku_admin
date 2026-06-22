@@ -43,6 +43,8 @@ class HandleInertiaRequests extends Middleware
             ],
             // Tambahkan baris ini agar Sidebar.jsx bisa membaca data user di props.user
             'user' => $request->session()->get('user'),
+            'error' => $request->session()->get('error'),
+            'success' => $request->session()->get('success'),
         ]);
     }
 }

@@ -129,4 +129,78 @@ router.delete("/:id", async (req, res) => {
     }
 });
 
+// 5. GET ANTRIAN SETTINGS
+router.get("/antrian-settings/:id_toko", async (req, res) => {
+    try {
+        const { id_toko } = req.params;
+        const { data, error } = await supabase
+            .from("tipe_antrian_toko")
+            .select("*")
+            .eq("id_toko", id_toko)
+            .single();
+
+        if (error && error.code !== 'PGRST116') throw error; // PGRST116: JSON object requested, but no rows returned
+
+        // Jika data belum ada, berikan default value sesuai instruksi DB
+        if (!data) {
+            return res.status(200).json({
+                id_toko,
+                harga_regular: 0,
+                keterangan_regular: 'Layanan servis standar',
+                estimasi_regular: '2-4 Hari',
+                is_express_active: false,
+                harga_express: 25000,
+                keterangan_express: 'Layanan servis prioritas',
+                estimasi_express: '< 1 Hari'
+            });
+        }
+
+        res.status(200).json(data);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// 6. SAVE/UPDATE ANTRIAN SETTINGS (POST)
+router.post("/antrian-settings/:id_toko", async (req, res) => {
+    try {
+        const { id_toko } = req.params;
+        const {
+            harga_regular,
+            keterangan_regular,
+            estimasi_regular,
+            is_express_active,
+            harga_express,
+            keterangan_express,
+            estimasi_express
+        } = req.body;
+
+        const updateData = {
+            id_toko,
+            harga_regular,
+            keterangan_regular,
+            estimasi_regular,
+            is_express_active,
+            harga_express,
+            keterangan_express,
+            estimasi_express,
+            updated_at: new Date()
+        };
+
+        const { data, error } = await supabase
+            .from("tipe_antrian_toko")
+            .upsert(updateData)
+            .select()
+            .single();
+
+        if (error) throw error;
+        res.status(200).json({
+            message: "Pengaturan antrian berhasil disimpan",
+            data
+        });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
 module.exports = router;
