@@ -264,7 +264,55 @@ router.patch("/:id", async (req, res) => {
                 .json({ message: "Transaksi tidak ditemukan" });
         }
 
-        // 2. SINKRONISASI: Jika status_servis ikut diupdate, update juga tabel Perangkat
+        // 2. REKALKULASI: Jika tipe_antrian diubah, hitung ulang total_bayar berdasarkan fee antrian
+        if (updateData.tipe_antrian && updateData.tipe_antrian !== data.tipe_antrian) {
+            const { data: jasaList } = await supabaseAdmin
+                .from("layanan_servis")
+                .select("harga_jasa")
+                .eq("id_transaksi", id);
+
+            const { data: produkList } = await supabaseAdmin
+                .from("detail_transaksi")
+                .select("harga_produk, jumlah")
+                .eq("id_transaksi", id);
+
+            let totalDetail = 0;
+            if (jasaList) jasaList.forEach(item => totalDetail += Number(item.harga_jasa));
+            if (produkList) produkList.forEach(item => totalDetail += Number(item.harga_produk) * Number(item.jumlah));
+
+            const idToko = data.cabang?.id_toko;
+            let feeAntrian = 0;
+            if (idToko) {
+                const { data: settings } = await supabaseAdmin
+                    .from("tipe_antrian_toko")
+                    .select("*")
+                    .eq("id_toko", idToko)
+                    .single();
+
+                if (settings) {
+                    feeAntrian = updateData.tipe_antrian === "express"
+                        ? Number(settings.harga_express)
+                        : Number(settings.harga_regular);
+                } else if (updateData.tipe_antrian === "express") {
+                    feeAntrian = 25000;
+                }
+            }
+
+            const newTotal = totalDetail + feeAntrian;
+
+            const { error: updateTotalError } = await supabaseAdmin
+                .from("transaksi")
+                .update({ total_bayar: newTotal })
+                .eq("id_transaksi", id);
+
+            if (updateTotalError) {
+                console.error("Gagal rekalkulasi total_bayar:", updateTotalError.message);
+            } else {
+                data.total_bayar = newTotal;
+            }
+        }
+
+        // 3. SINKRONISASI: Jika status_servis ikut diupdate, update juga tabel Perangkat
         if (updateData.status_servis) {
             let deviceStatus = "normal";
             switch (updateData.status_servis) {
