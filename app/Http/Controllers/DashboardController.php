@@ -90,7 +90,7 @@ class DashboardController extends Controller
             'totalShops' => count($tokos),
             'totalBranches' => count($cabangs),
             'totalInvoices' => count($transactions),
-            'latestTransactions' => array_slice($transactions, 0, 5), // Ambil 5 data terbaru saja
+            'latestTransactions' => $transactions, 
             'growthData' => array_values($growthData), // Reset key jadi array numerik untuk Recharts
             'roleData' => $roleData,
         ]);

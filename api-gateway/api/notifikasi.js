@@ -2,6 +2,8 @@ const express = require("express");
 const router = express.Router();
 const { createClient } = require("@supabase/supabase-js");
 const path = require("path");
+const { initializeApp, cert, getApps } = require("firebase-admin/app");
+const { getMessaging } = require("firebase-admin/messaging");
 
 // Muat variabel .env dari folder utama
 require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
@@ -10,6 +12,20 @@ const supabase = createClient(
     process.env.SUPABASE_URL,
     process.env.SUPABASE_SERVICE_ROLE_KEY // Menggunakan Service Role Key agar bypass RLS
 );
+
+// Inisialisasi Firebase Admin
+try {
+    const serviceAccount = require("../firebase-service-account.json");
+    if (!getApps().length) {
+        initializeApp({
+            credential: cert(serviceAccount)
+        });
+        console.log("[FCM] Firebase Admin SDK Initialized");
+    }
+} catch (error) {
+    console.warn("[FCM] Warning: Firebase Admin SDK failed to initialize. Pastikan file firebase-service-account.json sudah ada.");
+    console.error(error.message);
+}
 
 /**
  * Shared Notification Helper
@@ -42,6 +58,25 @@ async function sendNotification({ id_user, title, body, type, relation_id }) {
         const fcmToken = userProfile?.fcm_token;
         if (fcmToken) {
             console.log(`[FCM] Sending push notification to ${fcmToken}: ${title} - ${body}`);
+            
+            const message = {
+                notification: {
+                    title: title,
+                    body: body,
+                },
+                data: {
+                    type: type || "default",
+                    relation_id: relation_id || "",
+                },
+                token: fcmToken,
+            };
+
+            try {
+                const response = await getMessaging().send(message);
+                console.log("[FCM] Successfully sent message:", response);
+            } catch (fcmError) {
+                console.error("[FCM] Error sending message:", fcmError.message);
+            }
         }
 
         return newNotif;
@@ -76,6 +111,32 @@ router.post("/update-fcm", async (req, res) => {
         res.status(200).json({
             message: "FCM Token berhasil diperbarui!",
             data: data
+        });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// ==========================================
+// 1.1 ENDPOINT: DELETE FCM TOKEN (Logout)
+// ==========================================
+router.post("/delete-fcm", async (req, res) => {
+    try {
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token tidak valid" });
+
+        const { error } = await supabase
+            .from("pengguna")
+            .update({ fcm_token: null })
+            .eq("id_user", user.id);
+
+        if (error) throw error;
+
+        res.status(200).json({
+            message: "FCM Token berhasil dihapus!"
         });
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -158,6 +219,38 @@ router.put("/baca/:id", async (req, res) => {
             data: data
         });
     } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// ==========================================
+// 4.1 ENDPOINT: DELETE ALL NOTIFIKASI
+// ==========================================
+router.delete("/hapus-semua", async (req, res) => {
+    try {
+        const token = req.headers.authorization?.split(" ")[1];
+        
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        // Verifikasi user dari token
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token tidak valid" });
+
+        // Hapus semua notifikasi milik user tersebut
+        const { data, error } = await supabase
+            .from("notifikasi")
+            .delete()
+            .eq("id_user", user.id)
+            .select();
+
+        if (error) throw error;
+
+        res.status(200).json({
+            message: `Semua notifikasi berhasil dihapus!`,
+            data: data
+        });
+    } catch (error) {
+        console.error("Delete All Notif Error:", error.message);
         res.status(500).json({ message: error.message });
     }
 });
