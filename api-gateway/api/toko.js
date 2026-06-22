@@ -129,7 +129,137 @@ router.delete("/:id", async (req, res) => {
     }
 });
 
-// 5. GET ANTRIAN SETTINGS
+// 5. LIST TOKO WITH RATINGS, BRANCH COUNT & PLATFORMS (Public)
+router.get("/list", async (req, res) => {
+    try {
+        const { data: tokoList, error: tokoError } = await supabase
+            .from("toko")
+            .select("*")
+            .order("nama_toko", { ascending: true });
+        if (tokoError) throw tokoError;
+        if (!tokoList || tokoList.length === 0) return res.status(200).json([]);
+
+        // 2. Branch count per toko
+        const { data: cabangData, error: cabangError } = await supabase
+            .from("cabang")
+            .select("id_toko, id_cabang")
+            .eq("status_approval", "aktif")
+            .eq("status_toko", true);
+        if (cabangError) throw cabangError;
+
+        const branchCountMap = {};
+        const cabangTokoMap = {};
+        const cabangIds = [];
+        if (cabangData) {
+            cabangData.forEach(c => {
+                branchCountMap[c.id_toko] = (branchCountMap[c.id_toko] || 0) + 1;
+                cabangTokoMap[c.id_cabang] = c.id_toko;
+                cabangIds.push(c.id_cabang);
+            });
+        }
+
+        // 3. Ratings from transaksi
+        let reviewMap = {};
+        if (cabangIds.length > 0) {
+            const { data: reviews, error: reviewError } = await supabase
+                .from("transaksi")
+                .select("id_cabang, skor_review")
+                .in("id_cabang", cabangIds)
+                .not("skor_review", "is", null);
+            if (!reviewError && reviews) {
+                reviews.forEach(r => {
+                    const idToko = cabangTokoMap[r.id_cabang];
+                    if (!idToko) return;
+                    if (!reviewMap[idToko]) reviewMap[idToko] = { total: 0, count: 0 };
+                    reviewMap[idToko].total += r.skor_review;
+                    reviewMap[idToko].count++;
+                });
+            }
+        }
+
+        // 4. Platforms per toko
+        const { data: tokoPlatforms, error: tpError } = await supabase
+            .from("toko_platform")
+            .select("id_toko, platform_kategori:id_platform(nama_platform)");
+        if (tpError) throw tpError;
+
+        const platformMap = {};
+        if (tokoPlatforms) {
+            tokoPlatforms.forEach(tp => {
+                if (!platformMap[tp.id_toko]) platformMap[tp.id_toko] = [];
+                const name = tp.platform_kategori?.nama_platform;
+                if (name) platformMap[tp.id_toko].push(name);
+            });
+        }
+
+        // 5. Build result
+        const result = tokoList.map(toko => {
+            const rd = reviewMap[toko.id_toko];
+            const avgRating = rd ? (rd.total / rd.count) : 0;
+            return {
+                id_toko: toko.id_toko,
+                nama_toko: toko.nama_toko,
+                logo_toko: toko.logo_toko,
+                deskripsi: toko.deskripsi,
+                total_cabang: branchCountMap[toko.id_toko] || 0,
+                rating: avgRating > 0 ? Number(avgRating.toFixed(1)) : null,
+                review_count: rd?.count || 0,
+                platform: platformMap[toko.id_toko] || [],
+            };
+        });
+
+        res.status(200).json(result);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// 6. SEARCH TOKO BY NAME (Public)
+router.get("/search", async (req, res) => {
+    try {
+        const { q } = req.query;
+        if (!q || q.trim().length === 0) {
+            return res.redirect("/list");
+        }
+
+        const { data, error } = await supabase
+            .from("toko")
+            .select("id_toko, nama_toko, logo_toko, deskripsi")
+            .ilike("nama_toko", `%${q.trim()}%`)
+            .order("nama_toko", { ascending: true });
+
+        if (error) throw error;
+
+        // Also get branch count for each
+        const ids = data.map(t => t.id_toko);
+        let branchCountMap = {};
+        if (ids.length > 0) {
+            const { data: cabangData } = await supabase
+                .from("cabang")
+                .select("id_toko, id_cabang")
+                .in("id_toko", ids)
+                .eq("status_approval", "aktif")
+                .eq("status_toko", true);
+
+            if (cabangData) {
+                cabangData.forEach(c => {
+                    branchCountMap[c.id_toko] = (branchCountMap[c.id_toko] || 0) + 1;
+                });
+            }
+        }
+
+        const result = data.map(t => ({
+            ...t,
+            total_cabang: branchCountMap[t.id_toko] || 0,
+        }));
+
+        res.status(200).json(result);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// 7. GET ANTRIAN SETTINGS
 router.get("/antrian-settings/:id_toko", async (req, res) => {
     try {
         const { id_toko } = req.params;
