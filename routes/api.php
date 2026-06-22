@@ -156,6 +156,9 @@ Route::middleware('web')->group(function () {
     Route::post('/jam-operasional', [JamOperasionalController::class, 'store']);
     Route::put('/jam-operasional/{id}', [JamOperasionalController::class, 'update']);
     Route::delete('/jam-operasional/{id}', [JamOperasionalController::class, 'destroy']);
+    Route::get('/jam-operasional/cabang/{id_cabang}', [JamOperasionalController::class, 'getByCabang']);
+    Route::post('/jam-operasional/cabang/{id_cabang}', [JamOperasionalController::class, 'bulkUpdate']);
+    Route::get('/jam-operasional/status', [JamOperasionalController::class, 'status']);
     Route::get('/laporan', [LaporanController::class, 'index']);
     Route::get('/laporan/{id}', [LaporanController::class, 'show']);
     Route::post('/laporan', [LaporanController::class, 'store']);

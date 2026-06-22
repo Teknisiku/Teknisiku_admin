@@ -24,7 +24,18 @@ export default function Sidebar() {
         router.post("/logout");
     };
 
-    const isActive = (path) => url === path || url.startsWith(`${path}/`);
+    const isActive = (path) => {
+        if (!url) return false;
+        const currentPath = url.split('?')[0];
+        // Pastikan path diawali slash
+        const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+        const normalizedCurrent = currentPath.startsWith('/') ? currentPath : `/${currentPath}`;
+        
+        return normalizedCurrent === normalizedPath || normalizedCurrent.startsWith(`${normalizedPath}/`);
+    };
+
+    // Helper untuk menu Daftar Toko yang mencakup beberapa rute
+    const isTokoActive = isActive("/admin/daftartoko") || isActive("/admin/cabangtoko");
 
     return (
         <>
@@ -118,21 +129,20 @@ export default function Sidebar() {
                     {/* Daftar Toko */}
                     <Link
                         href="/admin/daftartoko"
-                        className={`flex items-center justify-between p-4 rounded-xl transition-all duration-200 group ${isActive("/admin/daftartoko") ? "bg-[#ee7711] text-white font-bold shadow-lg shadow-orange-600/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"}`}
+                        className={`flex items-center justify-between p-4 rounded-xl transition-all duration-200 group ${isTokoActive ? "bg-[#ee7711] text-white font-bold shadow-lg shadow-orange-600/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"}`}
                     >
                         <div className="flex items-center gap-3">
                             <Store
                                 size={20}
                                 className={
-                                    isActive("/admin/daftartoko")
+                                    isTokoActive
                                         ? "text-white"
                                         : "text-slate-500 group-hover:text-orange-400"
                                 }
                             />
                             <span className="text-sm">Daftar Toko</span>
                         </div>
-                        {(isActive("/admin/daftartoko") ||
-                            isActive("/admin/cabangtoko")) && (
+                        {isTokoActive && (
                             <ChevronRight size={14} />
                         )}
                     </Link>

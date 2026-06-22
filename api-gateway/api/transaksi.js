@@ -1,6 +1,9 @@
 const express = require("express");
 const router = express.Router();
 const { createClient } = require("@supabase/supabase-js");
+const multer = require("multer");
+const { v4: uuidv4 } = require("uuid");
+const sharp = require("sharp");
 
 const supabase = createClient(
     process.env.SUPABASE_URL,
@@ -10,6 +13,9 @@ const supabaseAdmin = createClient(
     process.env.SUPABASE_URL,
     process.env.SUPABASE_SERVICE_ROLE_KEY,
 );
+
+const storage = multer.memoryStorage();
+const upload = multer({ storage: storage });
 
 // [GET] List Transaksi (Otomatis Filter sesuai Role/User)
 router.get("/", async (req, res) => {
@@ -37,17 +43,22 @@ router.get("/", async (req, res) => {
             .from("transaksi")
             .select(`
                 *,
-                pengguna:id_user (nama, no_telp),
-                cabang:id_cabang (nama_cabang, alamat_lengkap, koordinat_gps),
+                pengguna:id_user (id_user, nama, no_telp, email),
+                cabang:id_cabang (id_cabang, id_toko, nama_cabang, alamat_lengkap, no_telp_cabang, koordinat_gps, toko:id_toko (logo_toko, nama_toko)),
                 teknisi:id_teknisi (
-                    pengguna:id_user (nama, gambar_profile),
-                    cabang:id_cabang (nama_cabang, alamat_lengkap)
+                    id_teknisi,
+                    id_user,
+                    id_cabang,
+                    pengguna:id_user (id_user, nama, gambar_profile, no_telp),
+                    cabang:id_cabang (id_cabang, nama_cabang, alamat_lengkap, no_telp_cabang)
                 ),
                 perangkat:id_perangkat (
+                    id_perangkat,
                     nama, 
                     merk, 
                     model, 
-                    foto_perangkat
+                    foto_perangkat,
+                    status
                 )
             `)
             .order("created_at", { ascending: false });
@@ -143,7 +154,6 @@ router.get("/untuk-teknisi", async (req, res) => {
 
 
 // [GET] Detail Transaksi Spesifik
-// [GET] Detail Transaksi Spesifik
 router.get("/:id", async (req, res) => {
     try {
         const { id } = req.params;
@@ -151,17 +161,22 @@ router.get("/:id", async (req, res) => {
             .from("transaksi")
             .select(`
                 *,
-                pengguna:id_user (nama, no_telp),
-                cabang:id_cabang (nama_cabang, alamat_lengkap, koordinat_gps),
+                pengguna:id_user (id_user, nama, no_telp, email),
+                cabang:id_cabang (id_cabang, id_toko, nama_cabang, alamat_lengkap, no_telp_cabang, koordinat_gps, toko:id_toko (logo_toko, nama_toko)),
                 teknisi:id_teknisi (
-                    pengguna:id_user (nama, gambar_profile),
-                    cabang:id_cabang (nama_cabang, alamat_lengkap)
+                    id_teknisi,
+                    id_user,
+                    id_cabang,
+                    pengguna:id_user (id_user, nama, gambar_profile, no_telp),
+                    cabang:id_cabang (id_cabang, nama_cabang, alamat_lengkap, no_telp_cabang)
                 ),
                 perangkat:id_perangkat (
+                    id_perangkat,
                     nama, 
                     merk, 
                     model, 
-                    foto_perangkat
+                    foto_perangkat,
+                    status
                 )
             `)
             .eq("id_transaksi", id)
@@ -170,6 +185,24 @@ router.get("/:id", async (req, res) => {
         if (error) throw error;
         if (!data)
             return res.status(404).json({ message: "Transaksi tidak ditemukan" });
+
+        // AMBIL PENGATURAN ANTRIAN TOKO
+        const idToko = data.cabang?.id_toko;
+        if (idToko) {
+            const { data: antrianSettings } = await supabaseAdmin
+                .from("tipe_antrian_toko")
+                .select("*")
+                .eq("id_toko", idToko)
+                .single();
+            
+            data.antrian_settings = antrianSettings || {
+                harga_regular: 0,
+                estimasi_regular: "2-4 Hari",
+                harga_express: 25000,
+                estimasi_express: "< 1 Hari",
+                is_express_active: false
+            };
+        }
 
         res.status(200).json(data);
     } catch (error) {
@@ -197,7 +230,30 @@ router.post("/", async (req, res) => {
             deskripsi_konsultasi,
         } = req.body;
 
-        // 1. Insert ke tabel transaksi
+        // 1. Ambil id_toko dari cabang untuk menentukan harga antrian
+        const { data: cabang } = await supabaseAdmin
+            .from("cabang")
+            .select("id_toko")
+            .eq("id_cabang", id_cabang)
+            .single();
+
+        let initialTotal = total_bayar || 0;
+        if (cabang?.id_toko) {
+            const { data: settings } = await supabaseAdmin
+                .from("tipe_antrian_toko")
+                .select("*")
+                .eq("id_toko", cabang.id_toko)
+                .single();
+            
+            if (settings) {
+                const isExpress = tipe_antrian === "express";
+                initialTotal += Number(isExpress ? settings.harga_express : settings.harga_regular);
+            } else if (tipe_antrian === "express") {
+                initialTotal += 25000;
+            }
+        }
+
+        // 2. Insert ke tabel transaksi
         const { data: newTransaksi, error: insertError } = await supabaseAdmin
             .from("transaksi")
             .insert([
@@ -208,7 +264,7 @@ router.post("/", async (req, res) => {
                     id_teknisi: id_teknisi || null, // Allow null for technician assignment
                     tipe_antrian,
                     status_servis: "menunggu", // Status awal transaksi
-                    total_bayar: total_bayar || 0,
+                    total_bayar: initialTotal,
                     metode_bayar: metode_bayar || "cash",
                     kode_qr: `QR-${Date.now()}`,
                     deskripsi_konsultasi,
@@ -284,20 +340,96 @@ router.patch("/:id", async (req, res) => {
                 .json({ message: "Transaksi tidak ditemukan" });
         }
 
-        // 2. SINKRONISASI: Jika status_servis ikut diupdate, update juga tabel Perangkat
+        // 2. REKALKULASI: Jika tipe_antrian diubah, hitung ulang total_bayar berdasarkan fee antrian
+        if (updateData.tipe_antrian && updateData.tipe_antrian !== data.tipe_antrian) {
+            const { data: jasaList } = await supabaseAdmin
+                .from("layanan_servis")
+                .select("harga_jasa")
+                .eq("id_transaksi", id);
+
+            const { data: produkList } = await supabaseAdmin
+                .from("detail_transaksi")
+                .select("harga_produk, jumlah")
+                .eq("id_transaksi", id);
+
+            let totalDetail = 0;
+            if (jasaList) jasaList.forEach(item => totalDetail += Number(item.harga_jasa));
+            if (produkList) produkList.forEach(item => totalDetail += Number(item.harga_produk) * Number(item.jumlah));
+
+            const idToko = data.cabang?.id_toko;
+            let feeAntrian = 0;
+            if (idToko) {
+                const { data: settings } = await supabaseAdmin
+                    .from("tipe_antrian_toko")
+                    .select("*")
+                    .eq("id_toko", idToko)
+                    .single();
+
+                if (settings) {
+                    feeAntrian = updateData.tipe_antrian === "express"
+                        ? Number(settings.harga_express)
+                        : Number(settings.harga_regular);
+                } else if (updateData.tipe_antrian === "express") {
+                    feeAntrian = 25000;
+                }
+            }
+
+            const newTotal = totalDetail + feeAntrian;
+
+            const { error: updateTotalError } = await supabaseAdmin
+                .from("transaksi")
+                .update({ total_bayar: newTotal })
+                .eq("id_transaksi", id);
+
+            if (updateTotalError) {
+                console.error("Gagal rekalkulasi total_bayar:", updateTotalError.message);
+            } else {
+                data.total_bayar = newTotal;
+            }
+        }
+
+        // 3. SINKRONISASI: Jika status_servis ikut diupdate, update juga tabel Perangkat
         if (updateData.status_servis) {
+            let deviceStatus = "normal";
+            switch (updateData.status_servis) {
+                case "menunggu":
+                case "menunggu verifikasi":
+                    deviceStatus = "menunggu";
+                    break;
+                case "dalam antrian":
+                    deviceStatus = "dalam antrian";
+                    break;
+                case "dikerjakan":
+                case "verifikasi_perubahan":
+                    deviceStatus = "dikerjakan";
+                    break;
+                case "menunggu pembayaran":
+                    deviceStatus = "selesai";
+                    break;
+                case "selesai":
+                case "dibatalkan":
+                    deviceStatus = "normal";
+                    break;
+                default:
+                    deviceStatus = "normal";
+            }
+
             const { error: deviceError } = await supabaseAdmin
                 .from("perangkat")
-                .update({ status: updateData.status_servis })
-                .eq("id_perangkat", data.id_perangkat); // id_perangkat didapat dari hasil select update tadi
+                .update({ status: deviceStatus })
+                .eq("id_perangkat", data.id_perangkat);
 
             if (deviceError) {
                 console.error(
                     "Gagal sinkron status perangkat:",
                     deviceError.message,
                 );
-                // Kita tidak throw error di sini agar response transaksi tetap sukses
-                // tapi kita beri log untuk debugging
+                // Propagate device update failure in response so client can react
+                return res.status(500).json({
+                    message: "Transaksi diperbarui tetapi gagal sinkron status perangkat",
+                    error: deviceError.message,
+                    data: data,
+                });
             }
         }
 
@@ -339,11 +471,11 @@ router.delete("/:id", async (req, res) => {
 
         if (deleteError) throw deleteError;
 
-        // 3. Update status perangkat kembali ke 'Normal'
+        // 3. Update status perangkat kembali ke 'normal'
         // (Asumsi: Jika transaksi dihapus/dibatalkan, perangkat dianggap tidak lagi diservis)
         await supabaseAdmin
             .from("perangkat")
-            .update({ status: "Normal" })
+            .update({ status: "normal" })
             .eq("id_perangkat", trx.id_perangkat);
 
         res.status(200).json({
@@ -352,6 +484,159 @@ router.delete("/:id", async (req, res) => {
         });
     } catch (error) {
         console.error("Delete Transaksi Error:", error.message);
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// [PATCH] Simpan/Edit Review (dengan batas 3 hari untuk edit)
+router.patch("/:id/review", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        const { skor_review, komentar_review, gambar_review } = req.body;
+
+        const { data: existing, error: findError } = await supabaseAdmin
+            .from("transaksi")
+            .select("skor_review, updated_at, created_at")
+            .eq("id_transaksi", id)
+            .single();
+
+        if (findError || !existing) {
+            return res.status(404).json({ message: "Transaksi tidak ditemukan" });
+        }
+
+        // Jika edit review (sudah ada review sebelumnya), cek batas 3 hari
+        if (existing.skor_review != null) {
+            const reviewTime = new Date(existing.updated_at || existing.created_at);
+            const now = new Date();
+            const diffDays = (now - reviewTime) / (1000 * 60 * 60 * 24);
+            if (diffDays > 3) {
+                return res.status(403).json({
+                    message: "Batas waktu edit review telah berakhir (3 hari)",
+                });
+            }
+        }
+
+        const updateData = {};
+        if (skor_review !== undefined) updateData.skor_review = skor_review;
+        if (komentar_review !== undefined) updateData.komentar_review = komentar_review;
+        if (gambar_review !== undefined) updateData.gambar_review = gambar_review;
+
+        if (Object.keys(updateData).length === 0) {
+            return res.status(400).json({ message: "Tidak ada data yang dikirim" });
+        }
+
+        const { data, error } = await supabaseAdmin
+            .from("transaksi")
+            .update(updateData)
+            .eq("id_transaksi", id)
+            .select()
+            .single();
+
+        if (error) throw error;
+
+        res.status(200).json({
+            message: "Review berhasil disimpan",
+            data: data,
+        });
+    } catch (error) {
+        console.error("Update Review Error:", error.message);
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// [DELETE] Hapus Review (dengan batas 3 hari)
+router.delete("/:id/review", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        const { data: existing, error: findError } = await supabaseAdmin
+            .from("transaksi")
+            .select("skor_review, updated_at, created_at")
+            .eq("id_transaksi", id)
+            .single();
+
+        if (findError || !existing) {
+            return res.status(404).json({ message: "Transaksi tidak ditemukan" });
+        }
+
+        if (existing.skor_review == null) {
+            return res.status(400).json({ message: "Tidak ada review untuk dihapus" });
+        }
+
+        const reviewTime = new Date(existing.updated_at || existing.created_at);
+        const now = new Date();
+        const diffDays = (now - reviewTime) / (1000 * 60 * 60 * 24);
+        if (diffDays > 3) {
+            return res.status(403).json({
+                message: "Batas waktu hapus review telah berakhir (3 hari)",
+            });
+        }
+
+        const { data, error } = await supabaseAdmin
+            .from("transaksi")
+            .update({
+                skor_review: null,
+                komentar_review: null,
+                gambar_review: null,
+            })
+            .eq("id_transaksi", id)
+            .select()
+            .single();
+
+        if (error) throw error;
+
+        res.status(200).json({
+            message: "Review berhasil dihapus",
+            data: data,
+        });
+    } catch (error) {
+        console.error("Delete Review Error:", error.message);
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// [POST] Upload Review Gambar
+router.post("/:id/upload-review-gambar", upload.single("gambar"), async (req, res) => {
+    try {
+        const { id } = req.params;
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        const file = req.file;
+        if (!file) return res.status(400).json({ message: "Tidak ada gambar yang diunggah" });
+
+        const buffer = await sharp(file.buffer)
+            .resize(1200, null, { withoutEnlargement: true })
+            .jpeg({ quality: 80 })
+            .toBuffer();
+
+        const fileName = `${id}-${uuidv4()}.jpg`;
+        const filePath = `gambar/review_gambar/${fileName}`;
+
+        const { error: storageError } = await supabaseAdmin.storage
+            .from("teknisiku_storage")
+            .upload(filePath, buffer, {
+                contentType: "image/jpeg",
+                upsert: true,
+            });
+
+        if (storageError) throw storageError;
+
+        const { data: urlData } = supabaseAdmin.storage
+            .from("teknisiku_storage")
+            .getPublicUrl(filePath);
+
+        res.status(200).json({
+            message: "Gambar review berhasil diunggah",
+            url: urlData.publicUrl,
+        });
+    } catch (error) {
+        console.error("Upload Review Gambar Error:", error.message);
         res.status(500).json({ message: error.message });
     }
 });

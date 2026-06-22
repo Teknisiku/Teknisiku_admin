@@ -18,11 +18,14 @@ async function getTransactionDetail(id_transaksi) {
         .from("transaksi")
         .select(`
             *,
-            pengguna:id_user (nama, no_telp),
-            cabang:id_cabang (id_cabang, nama_cabang, alamat_lengkap, id_toko),
+            pengguna:id_user (id_user, nama, no_telp, email),
+            cabang:id_cabang (id_cabang, id_toko, nama_cabang, alamat_lengkap, no_telp_cabang, koordinat_gps),
             teknisi:id_teknisi (
                 id_teknisi,
-                pengguna:id_user (nama, gambar_profile)
+                id_user,
+                id_cabang,
+                pengguna:id_user (id_user, nama, gambar_profile, no_telp),
+                cabang:id_cabang (id_cabang, nama_cabang, alamat_lengkap, no_telp_cabang)
             ),
             perangkat:id_perangkat (*),
             layanan_servis (*, katalog_jasa (*)),
@@ -131,8 +134,9 @@ router.post("/:id/batalkan", async (req, res) => {
         const { id } = req.params;
 
         const trx = await getTransactionDetail(id);
-        if (trx.status_servis !== "menunggu") {
-            return res.status(400).json({ message: "Hanya bisa membatalkan pesanan dengan status menunggu" });
+        // Accept cancellation when status is 'menunggu' or 'menunggu verifikasi' as well
+        if (trx.status_servis !== "menunggu" && trx.status_servis !== "menunggu verifikasi") {
+            return res.status(400).json({ message: "Hanya bisa membatalkan pesanan dengan status menunggu atau menunggu verifikasi" });
         }
 
         const { data, error } = await supabaseAdmin
@@ -144,11 +148,25 @@ router.post("/:id/batalkan", async (req, res) => {
 
         if (error) throw error;
 
-        // Sync status perangkat
-        await supabaseAdmin
+        // Sync status perangkat: Dibatalkan -> normal
+        const { error: deviceError } = await supabaseAdmin
             .from("perangkat")
-            .update({ status: "Normal" })
+            .update({ status: "normal" })
             .eq("id_perangkat", trx.id_perangkat);
+
+        if (deviceError) {
+            console.error("Gagal sinkron status perangkat saat batalkan:", deviceError.message);
+            // rollback transaksi status if device update failed
+            await supabaseAdmin
+                .from("transaksi")
+                .update({ status_servis: trx.status_servis })
+                .eq("id_transaksi", id);
+
+            return res.status(500).json({
+                message: "Gagal mereset status perangkat setelah pembatalan. Transaksi dikembalikan ke status semula.",
+                error: deviceError.message,
+            });
+        }
 
         // Kirim Notifikasi ke User
         await sendNotification({
@@ -172,18 +190,32 @@ router.post("/:id/lanjutkan", async (req, res) => {
         const trx = await getTransactionDetail(id);
 
         let nextStatus = "";
+        let deviceStatus = "";
+
         switch (trx.status_servis) {
             case "menunggu":
                 nextStatus = "menunggu verifikasi";
+                deviceStatus = "menunggu"; // Draft & Verif -> menunggu
+                break;
+            case "menunggu verifikasi":
+                nextStatus = "dalam antrian";
+                deviceStatus = "dalam antrian"; // Antri -> dalam antrian
                 break;
             case "dalam antrian":
                 nextStatus = "dikerjakan";
+                deviceStatus = "dikerjakan"; // Proses -> dikerjakan
+                break;
+            case "verifikasi_perubahan":
+                nextStatus = "dikerjakan";
+                deviceStatus = "dikerjakan"; // Tetap dikerjakan
                 break;
             case "dikerjakan":
                 nextStatus = "menunggu pembayaran";
+                deviceStatus = "selesai"; // Bayar -> selesai
                 break;
             case "menunggu pembayaran":
                 nextStatus = "selesai";
+                deviceStatus = "normal"; // Selesai -> normal
                 break;
             default:
                 return res.status(400).json({ message: "Tidak bisa melanjutkan dari status " + trx.status_servis });
@@ -201,7 +233,7 @@ router.post("/:id/lanjutkan", async (req, res) => {
         // Sync status perangkat
         await supabaseAdmin
             .from("perangkat")
-            .update({ status: nextStatus })
+            .update({ status: deviceStatus })
             .eq("id_perangkat", trx.id_perangkat);
 
         // Mapping Title & Body Notifikasi
@@ -214,9 +246,14 @@ router.post("/:id/lanjutkan", async (req, res) => {
                 title: "Pesanan Dikerjakan",
                 body: `Teknisi sedang mengerjakan pesanan Anda (${trx.perangkat?.nama || 'Perangkat'}).`
             },
+
+            "menunggu pembayaran": {
+                title: "Pengerjaan Selesai",
+                body: `Pesanan Anda (${trx.perangkat?.nama || 'Perangkat'}) telah selesai diperbaiki! Silakan lakukan pembayaran.`
+            },
             "selesai": {
                 title: "Pesanan Selesai",
-                body: `Pesanan Anda (${trx.perangkat?.nama || 'Perangkat'}) telah selesai diperbaiki!`
+                body: `Terima kasih! Pesanan Anda (${trx.perangkat?.nama || 'Perangkat'}) telah selesai.`
             }
         };
 
@@ -229,6 +266,20 @@ router.post("/:id/lanjutkan", async (req, res) => {
                 type: "transaksi",
                 relation_id: id
             });
+        }
+
+        // Jika berasal dari verifikasi_perubahan → dikerjakan, beri tahu teknisi
+        if (trx.status_servis === "verifikasi_perubahan" && nextStatus === "dikerjakan") {
+            const teknisiUserId = trx.teknisi?.id_user;
+            if (teknisiUserId) {
+                await sendNotification({
+                    id_user: teknisiUserId,
+                    title: "Perubahan Disetujui",
+                    body: `Pengguna telah menyetujui perubahan biaya untuk ${trx.perangkat?.nama || 'Perangkat'}. Silakan lanjutkan pengerjaan.`,
+                    type: "transaksi",
+                    relation_id: id
+                });
+            }
         }
 
         res.status(200).json({ message: `Status berhasil diupdate ke ${nextStatus}`, data });
@@ -291,6 +342,23 @@ router.post("/:id/simpan", async (req, res) => {
             detail_transaksi.forEach(item => total += (Number(item.harga_produk) * Number(item.jumlah)));
         }
 
+        // TAMBAHKAN BIAYA ANTRIAN TOKO
+        const idToko = trx.cabang?.id_toko;
+        if (idToko) {
+            const { data: settings } = await supabaseAdmin
+                .from("tipe_antrian_toko")
+                .select("*")
+                .eq("id_toko", idToko)
+                .single();
+            
+            if (settings) {
+                const isExpress = trx.tipe_antrian === "express";
+                total += Number(isExpress ? settings.harga_express : settings.harga_regular);
+            } else if (trx.tipe_antrian === "express") {
+                total += 25000; // Default fallback
+            }
+        }
+
         const { data: updatedTrx, error: errTrx } = await supabaseAdmin
             .from("transaksi")
             .update({ total_bayar: total })
@@ -300,16 +368,40 @@ router.post("/:id/simpan", async (req, res) => {
 
         if (errTrx) throw errTrx;
 
-        // Kirim Notifikasi ke User (Invoice Diperbarui)
-        await sendNotification({
-            id_user: trx.id_user,
-            title: "Invoice Diperbarui",
-            body: `Teknisi telah memperbarui detail biaya untuk pesanan ${trx.perangkat?.nama || 'Perangkat'}. Silakan cek kembali.`,
-            type: "transaksi",
-            relation_id: id
-        });
+        // CEK: Jika status sedang "dikerjakan", ubah ke "verifikasi_perubahan"
+        // Teknisi mengubah item saat pengerjaan → perlu persetujuan pengguna
+        if (trx.status_servis === "dikerjakan") {
+            const { data: verifTrx, error: verifError } = await supabaseAdmin
+                .from("transaksi")
+                .update({ status_servis: "verifikasi_perubahan" })
+                .eq("id_transaksi", id)
+                .select()
+                .single();
 
-        res.status(200).json({ message: "Pesanan berhasil disimpan", data: updatedTrx });
+            if (verifError) throw verifError;
+
+            // Kirim Notifikasi ke User (Minta Persetujuan)
+            await sendNotification({
+                id_user: trx.id_user,
+                title: "Perubahan Biaya Perlu Disetujui",
+                body: `Teknisi mengubah rincian biaya untuk ${trx.perangkat?.nama || 'Perangkat'}. Silakan periksa dan setujui perubahan.`,
+                type: "transaksi",
+                relation_id: id
+            });
+
+            res.status(200).json({ message: "Perubahan disimpan, menunggu persetujuan pengguna", data: verifTrx });
+        } else {
+            // Kirim Notifikasi ke User (Invoice Diperbarui)
+            await sendNotification({
+                id_user: trx.id_user,
+                title: "Invoice Diperbarui",
+                body: `Teknisi telah memperbarui detail biaya untuk pesanan ${trx.perangkat?.nama || 'Perangkat'}. Silakan cek kembali.`,
+                type: "transaksi",
+                relation_id: id
+            });
+
+            res.status(200).json({ message: "Pesanan berhasil disimpan", data: updatedTrx });
+        }
     } catch (error) {
         console.error("Error Simpan Pesanan:", error.message);
         res.status(500).json({ message: error.message });

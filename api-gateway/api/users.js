@@ -228,6 +228,16 @@ router.post("/change-password", async (req, res) => {
             return res.status(401).json({ message: "User ID tidak ditemukan dalam token" });
         }
 
+        // Cek apakah user login via Google (tidak boleh ganti password)
+        const { data: authUser, error: authUserError } = await supabaseAdmin.auth.admin.getUserById(userId);
+        if (authUserError) throw authUserError;
+
+        const identities = authUser?.user?.identities ?? [];
+        const isGoogleUser = identities.some(i => i.provider === 'google');
+        if (isGoogleUser) {
+            return res.status(403).json({ message: "Akun Google tidak dapat mengubah password" });
+        }
+
         // Gunakan Admin Client untuk update password berdasarkan User ID
         // Ini tidak butuh session karena pakai Service Role Key
         const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, { 
