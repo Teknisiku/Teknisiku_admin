@@ -67,6 +67,81 @@ router.get("/", async (req, res) => {
     }
 });
 
+// [GET] List Transaksi KHUSUS TEKNISI
+router.get("/untuk-teknisi", async (req, res) => {
+    try {
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        // 1. Verifikasi token
+        const {
+            data: { user },
+            error: authError,
+        } = await supabase.auth.getUser(token);
+        if (authError || !user)
+            return res.status(401).json({ message: "Token Invalid" });
+
+        // 2. Cek role
+        const { data: profile } = await supabaseAdmin
+            .from("pengguna")
+            .select("role")
+            .eq("id_user", user.id)
+            .single();
+
+        if (!profile || (profile.role !== "teknisi" && profile.role !== "admin")) {
+            return res.status(403).json({ message: "Akses ditolak" });
+        }
+
+        // 3. Cari id_teknisi berdasarkan id_user yang login
+        const { data: teknisiData, error: teknisiError } = await supabaseAdmin
+            .from("teknisi")
+            .select("id_teknisi")
+            .eq("id_user", user.id)
+            .single();
+
+        if (teknisiError || !teknisiData) {
+            return res.status(404).json({
+                message: "Data teknisi tidak ditemukan.",
+            });
+        }
+
+        const idTeknisi = teknisiData.id_teknisi;
+
+        // 4. Ambil transaksi milik teknisi ini ATAU yang menunggu tanpa teknisi
+        const { data, error } = await supabaseAdmin
+            .from("transaksi")
+            .select(`
+                *,
+                pengguna:id_user (nama, no_telp),
+                cabang:id_cabang (nama_cabang, alamat_lengkap, koordinat_gps),
+                teknisi:id_teknisi (
+                    id_teknisi,
+                    pengguna:id_user (nama, gambar_profile),
+                    cabang:id_cabang (nama_cabang, alamat_lengkap)
+                ),
+                perangkat:id_perangkat (
+                    nama,
+                    merk,
+                    model,
+                    foto_perangkat
+                )
+            `)
+            .or(
+                `id_teknisi.eq.${idTeknisi},and(status_servis.eq.menunggu,id_teknisi.is.null)`
+            )
+            .not("status_servis", "in", `("selesai","dibatalkan")`)
+            .order("created_at", { ascending: false });
+
+        if (error) throw error;
+
+        res.status(200).json(data);
+    } catch (error) {
+        console.error("Fetch Transaksi Teknisi Error:", error.message);
+        res.status(500).json({ message: error.message });
+    }
+});
+
+
 // [GET] Detail Transaksi Spesifik
 // [GET] Detail Transaksi Spesifik
 router.get("/:id", async (req, res) => {
@@ -177,6 +252,7 @@ router.patch("/:id", async (req, res) => {
             "komentar_review",
             "gambar_review",
             "deskripsi_konsultasi",
+            "id_teknisi",
         ];
 
         // Filter body: Hanya ambil data yang ada di allowedFields
