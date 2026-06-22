@@ -26,7 +26,8 @@ async function getTransactionDetail(id_transaksi) {
             ),
             perangkat:id_perangkat (*),
             layanan_servis (*, katalog_jasa (*)),
-            detail_transaksi (*, katalog_produk (*))
+            detail_transaksi (*, katalog_produk (*)),
+            gambar_konsultasi (*)
         `)
         .eq("id_transaksi", id_transaksi)
         .single();
