@@ -140,6 +140,7 @@ Route::middleware('web')->group(function () {
     });
 
     Route::get('/transaksi', [TransaksiController::class, 'index']);
+    Route::get('/transaksi/untuk-teknisi', [TransaksiController::class, 'untukTeknisi']);
     Route::get('/transaksi/{id}', [TransaksiController::class, 'show']);
     Route::post('/transaksi', [TransaksiController::class, 'store']);
     Route::patch('/transaksi/{id}', [TransaksiController::class, 'update']);
