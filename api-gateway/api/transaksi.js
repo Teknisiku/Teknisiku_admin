@@ -300,6 +300,12 @@ router.patch("/:id", async (req, res) => {
                     "Gagal sinkron status perangkat:",
                     deviceError.message,
                 );
+                // Propagate device update failure in response so client can react
+                return res.status(500).json({
+                    message: "Transaksi diperbarui tetapi gagal sinkron status perangkat",
+                    error: deviceError.message,
+                    data: data,
+                });
             }
         }
 

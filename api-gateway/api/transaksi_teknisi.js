@@ -133,8 +133,9 @@ router.post("/:id/batalkan", async (req, res) => {
         const { id } = req.params;
 
         const trx = await getTransactionDetail(id);
-        if (trx.status_servis !== "menunggu") {
-            return res.status(400).json({ message: "Hanya bisa membatalkan pesanan dengan status menunggu" });
+        // Accept cancellation when status is 'menunggu' or 'menunggu verifikasi' as well
+        if (trx.status_servis !== "menunggu" && trx.status_servis !== "menunggu verifikasi") {
+            return res.status(400).json({ message: "Hanya bisa membatalkan pesanan dengan status menunggu atau menunggu verifikasi" });
         }
 
         const { data, error } = await supabaseAdmin
@@ -147,10 +148,24 @@ router.post("/:id/batalkan", async (req, res) => {
         if (error) throw error;
 
         // Sync status perangkat: Dibatalkan -> normal
-        await supabaseAdmin
+        const { error: deviceError } = await supabaseAdmin
             .from("perangkat")
             .update({ status: "normal" })
             .eq("id_perangkat", trx.id_perangkat);
+
+        if (deviceError) {
+            console.error("Gagal sinkron status perangkat saat batalkan:", deviceError.message);
+            // rollback transaksi status if device update failed
+            await supabaseAdmin
+                .from("transaksi")
+                .update({ status_servis: trx.status_servis })
+                .eq("id_transaksi", id);
+
+            return res.status(500).json({
+                message: "Gagal mereset status perangkat setelah pembatalan. Transaksi dikembalikan ke status semula.",
+                error: deviceError.message,
+            });
+        }
 
         // Kirim Notifikasi ke User
         await sendNotification({
