@@ -47,12 +47,16 @@ router.get("/", async (req, res) => {
         const { error: authError } = await getAuthUser(req);
         if (authError) return res.status(401).json({ message: authError });
 
-        // Ambil cabang yang aktif & disetujui, join dengan toko
-        const { data: cabangList, error } = await supabaseAdmin
+        const { all } = req.query;
+        let query = supabaseAdmin
             .from("cabang")
-            .select("*, toko:id_toko(nama_toko, logo_toko, deskripsi)")
-            .eq("status_approval", "aktif")
-            .eq("status_toko", true)
+            .select("*, toko:id_toko(nama_toko, logo_toko, deskripsi)");
+
+        if (all !== "true" && all !== true) {
+            query = query.eq("status_approval", "aktif").eq("status_toko", true);
+        }
+
+        const { data: cabangList, error } = await query
             .order("created_at", { ascending: false });
 
         if (error) throw error;

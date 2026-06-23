@@ -18,7 +18,7 @@ class PengajuanController extends Controller
         $token = session('access_token');
         $baseUrl = 'http://localhost:3000/api';
 
-        $response = Http::withToken($token)->get("$baseUrl/cabang");
+        $response = Http::withToken($token)->get("$baseUrl/cabang?all=true");
 
         if ($response->failed()) {
             return Inertia::render('pengajuanTabsAjuan', [
@@ -67,7 +67,7 @@ class PengajuanController extends Controller
         $token = session('access_token');
         $baseUrl = 'http://localhost:3000/api';
 
-        $response = Http::withToken($token)->get("$baseUrl/cabang");
+        $response = Http::withToken($token)->get("$baseUrl/cabang?all=true");
 
         if ($response->failed()) {
             return Inertia::render('pengajuanTabsDisetujui', [
@@ -116,7 +116,7 @@ class PengajuanController extends Controller
         $token = session('access_token');
         $baseUrl = 'http://localhost:3000/api';
 
-        $response = Http::withToken($token)->get("$baseUrl/cabang");
+        $response = Http::withToken($token)->get("$baseUrl/cabang?all=true");
 
         if ($response->failed()) {
             return Inertia::render('pengajuanTabsDitolak', [
@@ -173,7 +173,7 @@ class PengajuanController extends Controller
             return $json['data'] ?? $json ?? [];
         };
 
-        $allCabang = $fetchData('cabang');
+        $allCabang = $fetchData('cabang?all=true');
         $allToko = $fetchData('toko');
         $allUsers = $fetchData('user/all');
 
