@@ -18,7 +18,7 @@ async function getTransactionDetail(id_transaksi) {
         .from("transaksi")
         .select(`
             *,
-            pengguna:id_user (id_user, nama, no_telp, email),
+            pengguna:id_user (id_user, nama, no_telp, email, gambar_profile),
             cabang:id_cabang (id_cabang, id_toko, nama_cabang, alamat_lengkap, no_telp_cabang, koordinat_gps),
             teknisi:id_teknisi (
                 id_teknisi,

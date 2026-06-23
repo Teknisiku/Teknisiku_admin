@@ -51,6 +51,40 @@ router.get("/", async (req, res) => {
 });
 
 // ============================
+// GET AVERAGE PRICE
+// ============================
+router.get("/:id/average-price", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { id_cabang } = req.query;
+
+        const { data, error } = await supabase
+            .from("layanan_servis")
+            .select("harga_jasa, transaksi!inner(id_cabang)")
+            .eq("id_katalog_jasa", id)
+            .eq("transaksi.id_cabang", id_cabang);
+
+        if (error) throw error;
+
+        console.log("DEBUG average-price id:", id, "id_cabang:", id_cabang, "data:", JSON.stringify(data));
+
+        if (!data || data.length === 0) {
+            return res.status(200).json({ average_price: null });
+        }
+
+        let sum = 0;
+        data.forEach(item => {
+            sum += Number(item.harga_jasa || 0);
+        });
+        const avg = sum / data.length;
+
+        res.status(200).json({ average_price: avg, debug_data: data });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ============================
 // POST
 // ============================
 router.post(
