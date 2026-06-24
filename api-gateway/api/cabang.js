@@ -128,6 +128,31 @@ router.post("/", upload.single("gambar"), async (req, res) => {
             koordinat_gps
         } = req.body;
 
+        // Validasi Transaksi Aktif (Mencegah user daftar cabang saat masih ada pesanan berjalan)
+        const { data: activeTrx, error: trxError } = await supabaseAdmin
+            .from("transaksi")
+            .select("id_transaksi")
+            .eq("id_user", id_owner) // id_owner pada body merupakan id_user yang sedang login
+            .not("status_servis", "in", '("selesai","dibatalkan","ditolak")')
+            .limit(1);
+        
+        // Validasi Perangkat Aktif
+        const { data: activeDevice, error: devError } = await supabaseAdmin
+            .from("perangkat")
+            .select("id_perangkat")
+            .eq("id_user", id_owner)
+            .not("status", "in", '("normal","selesai","dibatalkan")')
+            .limit(1);
+
+        if (trxError) throw trxError;
+        if (devError) throw devError;
+
+        if ((activeTrx && activeTrx.length > 0) || (activeDevice && activeDevice.length > 0)) {
+            return res.status(400).json({
+                message: "Akses ditolak. Pastikan Anda tidak memiliki pesanan (invoice) atau perangkat yang belum selesai diservis!",
+            });
+        }
+
         let gambarUrl = null;
 
         if (req.file) {
