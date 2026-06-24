@@ -36,7 +36,7 @@ const getAuthUser = async (req) => {
         data: { user },
         error,
     } = await supabase.auth.getUser(token);
-    
+
     if (error || !user) return { error: "Token Invalid atau Expired" };
     return { user };
 };
@@ -47,16 +47,12 @@ router.get("/", async (req, res) => {
         const { error: authError } = await getAuthUser(req);
         if (authError) return res.status(401).json({ message: authError });
 
-        const { all } = req.query;
-        let query = supabaseAdmin
+        // Ambil cabang yang aktif & disetujui, join dengan toko
+        const { data: cabangList, error } = await supabaseAdmin
             .from("cabang")
-            .select("*, toko:id_toko(nama_toko, logo_toko, deskripsi)");
-
-        if (all !== "true" && all !== true) {
-            query = query.eq("status_approval", "aktif").eq("status_toko", true);
-        }
-
-        const { data: cabangList, error } = await query
+            .select("*, toko:id_toko(nama_toko, logo_toko, deskripsi)")
+            .eq("status_approval", "aktif")
+            .eq("status_toko", true)
             .order("created_at", { ascending: false });
 
         if (error) throw error;
@@ -183,7 +179,7 @@ router.post("/", upload.single("gambar"), async (req, res) => {
                     alamat_lengkap,
                     koordinat_gps,
                     status_toko: true, // Boolean murni
-                    gambar: gambarUrl, 
+                    gambar: gambarUrl,
                 },
             ])
             .select()
@@ -337,7 +333,7 @@ router.post("/update/:id", upload.single("gambar"), async (req, res) => {
         const { data, error } = await supabaseAdmin
             .from("cabang")
             .update(updateData)
-            .eq("id_cabang", id) 
+            .eq("id_cabang", id)
             .select()
             .single();
 
@@ -359,12 +355,12 @@ router.post("/update/:id", upload.single("gambar"), async (req, res) => {
             if (headOffice && headOffice.id_cabang !== currentCabang.id_cabang) {
                 // 2. Hapus Jasa dan Produk lama di cabang ini (jika ada)
                 await supabaseAdmin.from("katalog_jasa").delete().eq("id_cabang", currentCabang.id_cabang);
-                
+
                 const { data: oldProducts } = await supabaseAdmin
                     .from("katalog_produk")
                     .select("id_katalog_produk")
                     .eq("id_cabang", currentCabang.id_cabang);
-                
+
                 if (oldProducts && oldProducts.length > 0) {
                     const oldProdIds = oldProducts.map(p => p.id_katalog_produk);
                     await supabaseAdmin.from("katalog_produk_gambar").delete().in("id_katalog_produk", oldProdIds);
@@ -494,7 +490,7 @@ router.get("/:id", async (req, res) => {
     }
 });
 
-// [GET] Detail Cabang dengan Statistik (Penghasilan, Rating, Review)
+// [GET] Detail Cabang dengan Statistik (Penghasilan, Rating, Review, Teknisi)
 router.get("/:id/detail", async (req, res) => {
     try {
         const { id } = req.params;
@@ -524,7 +520,28 @@ router.get("/:id/detail", async (req, res) => {
 
         if (trxError) throw trxError;
 
-        // 3. Kalkulasi Statistik
+        // 3. Ambil daftar teknisi pada cabang ini
+        //    Tabel `teknisi`: id_teknisi, id_cabang, id_user, status_aktif
+        //    nama, gambar_profile, & no_telp diambil dari tabel `pengguna` via id_user
+        const { data: teknisiList, error: teknisiError } = await supabaseAdmin
+            .from("teknisi")
+            .select("id_teknisi, id_cabang, status_aktif, pengguna:id_user(nama, gambar_profile, no_telp)")
+            .eq("id_cabang", id);
+
+        if (teknisiError) throw teknisiError;
+
+        const teknisi = (teknisiList || []).map(t => {
+            const penggunaInfo = t.pengguna || {};
+            return {
+                id_teknisi: t.id_teknisi,
+                nama: penggunaInfo.nama || "Teknisi",
+                foto_profile: penggunaInfo.gambar_profile || null,
+                no_telp: penggunaInfo.no_telp ?? null,
+                status_aktif: t.status_aktif ?? null,
+            };
+        });
+
+        // 4. Kalkulasi Statistik
         let totalPenghasilan = 0;
         let totalSkor = 0;
         let jumlahReview = 0;
@@ -561,7 +578,7 @@ router.get("/:id/detail", async (req, res) => {
         const rataRataSkor = jumlahReview > 0 ? (totalSkor / jumlahReview).toFixed(1) : 0;
         const persenPuas = jumlahReview > 0 ? ((jumlahPuas / jumlahReview) * 100).toFixed(0) : 0;
 
-        // 4. Gabungkan dan kirim response
+        // 5. Gabungkan dan kirim response
         const tokoInfo = cabang.toko || {};
         const namaToko = tokoInfo.nama_toko || null;
         const logo_toko = tokoInfo.logo_toko || null;
@@ -578,6 +595,8 @@ router.get("/:id/detail", async (req, res) => {
             jumlah_puas: jumlahPuas,
             jumlah_tidak_puas: jumlahTidakPuas,
             persen_puas: Number(persenPuas),
+            total_teknisi: teknisi.length,
+            teknisi: teknisi,
             reviews: reviews
         });
 
