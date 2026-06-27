@@ -272,6 +272,18 @@ router.post("/:id/lanjutkan", async (req, res) => {
             const newTotal = totalDetail + feeAntrian;
             await supabaseAdmin.from("transaksi").update({ total_bayar: newTotal }).eq("id_transaksi", id);
             data.total_bayar = newTotal;
+
+            // Notifikasi ke teknisi jika disetujui
+            const teknisiUserId = trx.teknisi?.id_user;
+            if (teknisiUserId) {
+                await sendNotification({
+                    id_user: teknisiUserId,
+                    title: "Perubahan Disetujui",
+                    body: `Pelanggan telah menyetujui penawaran perubahan biaya untuk ${trx.perangkat?.nama || 'Perangkat'}. Silakan lanjutkan pengerjaan.`,
+                    type: "transaksi",
+                    relation_id: id
+                });
+            }
         }
 
         // Sync status perangkat

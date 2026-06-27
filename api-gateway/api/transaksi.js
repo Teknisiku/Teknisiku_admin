@@ -4,6 +4,7 @@ const { createClient } = require("@supabase/supabase-js");
 const multer = require("multer");
 const { v4: uuidv4 } = require("uuid");
 const sharp = require("sharp");
+const { sendNotification } = require("./notifikasi");
 
 const supabase = createClient(
     process.env.SUPABASE_URL,
@@ -265,7 +266,7 @@ router.post("/", async (req, res) => {
                     tipe_antrian,
                     status_servis: "menunggu", // Status awal transaksi
                     total_bayar: initialTotal,
-                    metode_bayar: metode_bayar || "cash",
+                    metode_bayar: metode_bayar || null,
                     kode_qr: `QR-${Date.now()}`,
                     deskripsi_konsultasi,
                 },
@@ -362,6 +363,20 @@ router.patch("/:id", async (req, res) => {
             await supabaseAdmin.from("layanan_servis").delete().eq("id_transaksi", id).eq("is_verify", false);
             await supabaseAdmin.from("detail_transaksi").delete().eq("id_transaksi", id).eq("is_verify", false);
             needRecalculate = true;
+            
+            // KASUS PENGGUNA MENOLAK PERUBAHAN
+            if (updateData.status_servis === 'dikerjakan' && oldData?.status_servis === 'verifikasi_perubahan') {
+                const teknisiUserId = oldData?.teknisi?.id_user;
+                if (teknisiUserId) {
+                    await sendNotification({
+                        id_user: teknisiUserId,
+                        title: "Penawaran Ditolak",
+                        body: `Pelanggan menolak penawaran perubahan harga untuk ${oldData?.perangkat?.nama || 'Perangkat'}. Status dikembalikan.`,
+                        type: "transaksi",
+                        relation_id: id
+                    });
+                }
+            }
         }
 
         // 2. REKALKULASI: Jika tipe_antrian diubah atau penawaran ditolak, hitung ulang total_bayar
