@@ -29,20 +29,20 @@ router.get("/filter", async (req, res) => {
 
     const { data: jasa, error: err1 } = await supabase
         .from("layanan_servis")
-        .select(`harga_jasa, katalog_jasa (nama_layanan)`)
+        .select(`harga_jasa, is_verify, katalog_jasa (nama_layanan)`)
         .eq("id_transaksi", id_transaksi);
 
     const { data: produk, error: err2 } = await supabase
         .from("detail_transaksi")
-        .select(`harga_produk, jumlah, katalog_produk (nama_produk)`)
+        .select(`harga_produk, jumlah, is_verify, katalog_produk (nama_produk)`)
         .eq("id_transaksi", id_transaksi);
 
     if (err1 || err2) return res.status(500).json({ error: "Gagal ambil data" });
 
     // Gabungkan data
     const combinedData = [
-        ...jasa.map(item => ({ nama: item.katalog_jasa?.nama_layanan, harga: item.harga_jasa, tipe: 'jasa' })),
-        ...produk.map(item => ({ nama: item.katalog_produk?.nama_produk, harga: item.harga_produk * item.jumlah, tipe: 'produk' }))
+        ...jasa.map(item => ({ nama: item.katalog_jasa?.nama_layanan, harga: item.harga_jasa, tipe: 'jasa', is_verify: item.is_verify })),
+        ...produk.map(item => ({ nama: item.katalog_produk?.nama_produk, harga: item.harga_produk * item.jumlah, tipe: 'produk', is_verify: item.is_verify }))
     ];
 
     // PENTING: Kirim sebagai object agar mudah dibaca Flutter

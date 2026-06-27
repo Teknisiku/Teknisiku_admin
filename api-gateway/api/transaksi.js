@@ -325,6 +325,13 @@ router.patch("/:id", async (req, res) => {
             });
         }
 
+        // 0. Ambil data lama sebelum update (untuk cek transisi status atau id_toko jika diperlukan)
+        const { data: oldData } = await supabaseAdmin
+            .from("transaksi")
+            .select("status_servis, cabang:id_cabang (id_toko)")
+            .eq("id_transaksi", id)
+            .single();
+
         // 1. Eksekusi update pada tabel Transaksi
         const { data, error } = await supabaseAdmin
             .from("transaksi")
@@ -340,23 +347,42 @@ router.patch("/:id", async (req, res) => {
                 .json({ message: "Transaksi tidak ditemukan" });
         }
 
-        // 2. REKALKULASI: Jika tipe_antrian diubah, hitung ulang total_bayar berdasarkan fee antrian
+        // LOGIKA PENOLAKAN / PEMBATALAN: 
+        // Jika user membatalkan ATAU menolak perubahan biaya (status kembali ke dikerjakan dari verifikasi_perubahan)
+        let needRecalculate = false;
         if (updateData.tipe_antrian && updateData.tipe_antrian !== data.tipe_antrian) {
+            needRecalculate = true;
+        }
+
+        if (
+            updateData.status_servis === 'dibatalkan' || 
+            (updateData.status_servis === 'dikerjakan' && oldData?.status_servis === 'verifikasi_perubahan')
+        ) {
+            // Hapus semua penawaran yang belum diverifikasi
+            await supabaseAdmin.from("layanan_servis").delete().eq("id_transaksi", id).eq("is_verify", false);
+            await supabaseAdmin.from("detail_transaksi").delete().eq("id_transaksi", id).eq("is_verify", false);
+            needRecalculate = true;
+        }
+
+        // 2. REKALKULASI: Jika tipe_antrian diubah atau penawaran ditolak, hitung ulang total_bayar
+        if (needRecalculate) {
             const { data: jasaList } = await supabaseAdmin
                 .from("layanan_servis")
                 .select("harga_jasa")
-                .eq("id_transaksi", id);
+                .eq("id_transaksi", id)
+                .eq("is_verify", true);
 
             const { data: produkList } = await supabaseAdmin
                 .from("detail_transaksi")
                 .select("harga_produk, jumlah")
-                .eq("id_transaksi", id);
+                .eq("id_transaksi", id)
+                .eq("is_verify", true);
 
             let totalDetail = 0;
             if (jasaList) jasaList.forEach(item => totalDetail += Number(item.harga_jasa));
             if (produkList) produkList.forEach(item => totalDetail += Number(item.harga_produk) * Number(item.jumlah));
 
-            const idToko = data.cabang?.id_toko;
+            const idToko = oldData?.cabang?.id_toko;
             let feeAntrian = 0;
             if (idToko) {
                 const { data: settings } = await supabaseAdmin
@@ -366,12 +392,15 @@ router.patch("/:id", async (req, res) => {
                     .single();
 
                 if (settings) {
-                    feeAntrian = updateData.tipe_antrian === "express"
+                    const currentTipe = updateData.tipe_antrian || data.tipe_antrian;
+                    feeAntrian = currentTipe === "express"
                         ? Number(settings.harga_express)
                         : Number(settings.harga_regular);
-                } else if (updateData.tipe_antrian === "express") {
+                } else if ((updateData.tipe_antrian || data.tipe_antrian) === "express") {
                     feeAntrian = 25000;
                 }
+            } else if ((updateData.tipe_antrian || data.tipe_antrian) === "express") {
+                feeAntrian = 25000;
             }
 
             const newTotal = totalDetail + feeAntrian;

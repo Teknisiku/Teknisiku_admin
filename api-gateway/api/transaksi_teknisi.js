@@ -60,6 +60,22 @@ router.post("/:id/ambil", async (req, res) => {
             return res.status(400).json({ message: "Hanya bisa mengambil pesanan dengan status menunggu" });
         }
 
+        // Ambil info teknisi untuk validasi cabang dan notifikasi
+        const { data: profileTeknisi, error: errTeknisi } = await supabaseAdmin
+            .from("teknisi")
+            .select("id_cabang, pengguna (nama)")
+            .eq("id_teknisi", id_teknisi)
+            .single();
+
+        if (errTeknisi || !profileTeknisi) {
+            return res.status(400).json({ message: "Data teknisi tidak ditemukan" });
+        }
+
+        // Validasi: Apakah cabang teknisi sesuai dengan cabang transaksi?
+        if (trx.id_cabang !== profileTeknisi.id_cabang) {
+            return res.status(403).json({ message: "Akses Ditolak: Pesanan ini untuk cabang lain." });
+        }
+
         const { data, error } = await supabaseAdmin
             .from("transaksi")
             .update({ id_teknisi: id_teknisi })
@@ -68,13 +84,6 @@ router.post("/:id/ambil", async (req, res) => {
             .single();
 
         if (error) throw error;
-
-        // Ambil info teknisi untuk notifikasi
-        const { data: profileTeknisi } = await supabaseAdmin
-            .from("teknisi")
-            .select("pengguna (nama)")
-            .eq("id_teknisi", id_teknisi)
-            .single();
 
         const namaTeknisi = profileTeknisi?.pengguna?.nama || "Teknisi";
 
@@ -230,6 +239,41 @@ router.post("/:id/lanjutkan", async (req, res) => {
 
         if (error) throw error;
 
+        // JIKA DISI SETUJUI / ACC (Transisi ke dalam antrian atau dikerjakan)
+        if (
+            (trx.status_servis === "menunggu verifikasi" && nextStatus === "dalam antrian") ||
+            (trx.status_servis === "verifikasi_perubahan" && nextStatus === "dikerjakan")
+        ) {
+            // Ubah is_verify menjadi true
+            await supabaseAdmin.from("layanan_servis").update({ is_verify: true }).eq("id_transaksi", id).eq("is_verify", false);
+            await supabaseAdmin.from("detail_transaksi").update({ is_verify: true }).eq("id_transaksi", id).eq("is_verify", false);
+            
+            // Rekalkulasi total bayar agar termasuk yang baru disetujui
+            const { data: jasaList } = await supabaseAdmin.from("layanan_servis").select("harga_jasa").eq("id_transaksi", id).eq("is_verify", true);
+            const { data: produkList } = await supabaseAdmin.from("detail_transaksi").select("harga_produk, jumlah").eq("id_transaksi", id).eq("is_verify", true);
+            
+            let totalDetail = 0;
+            if (jasaList) jasaList.forEach(item => totalDetail += Number(item.harga_jasa));
+            if (produkList) produkList.forEach(item => totalDetail += Number(item.harga_produk) * Number(item.jumlah));
+            
+            let feeAntrian = 0;
+            const idToko = trx.cabang?.id_toko;
+            if (idToko) {
+                const { data: settings } = await supabaseAdmin.from("tipe_antrian_toko").select("*").eq("id_toko", idToko).single();
+                if (settings) {
+                    feeAntrian = trx.tipe_antrian === "express" ? Number(settings.harga_express) : Number(settings.harga_regular);
+                } else if (trx.tipe_antrian === "express") {
+                    feeAntrian = 25000;
+                }
+            } else if (trx.tipe_antrian === "express") {
+                feeAntrian = 25000;
+            }
+
+            const newTotal = totalDetail + feeAntrian;
+            await supabaseAdmin.from("transaksi").update({ total_bayar: newTotal }).eq("id_transaksi", id);
+            data.total_bayar = newTotal;
+        }
+
         // Sync status perangkat
         await supabaseAdmin
             .from("perangkat")
@@ -306,40 +350,74 @@ router.post("/:id/simpan", async (req, res) => {
         // Namun lebih baik bijak: Hapus yang tidak ada di list baru? 
         // User bilang "menambahkan", jadi mungkin kita asumsikan ini bulk sync
         
+        // 1. Ambil existing data
+        const { data: existingLayanan } = await supabaseAdmin.from("layanan_servis").select("id_katalog_jasa, harga_jasa, is_verify").eq("id_transaksi", id);
+        const { data: existingProduk } = await supabaseAdmin.from("detail_transaksi").select("id_katalog_produk, harga_produk, jumlah, is_verify").eq("id_transaksi", id);
+
         // Hapus existing
         await supabaseAdmin.from("layanan_servis").delete().eq("id_transaksi", id);
         await supabaseAdmin.from("detail_transaksi").delete().eq("id_transaksi", id);
 
+        let adaYangFalse = false;
+
         // 2. Insert Layanan Servis Baru
+        let preparedLayanan = [];
         if (layanan_servis && layanan_servis.length > 0) {
-            const preparedLayanan = layanan_servis.map(item => ({
-                id_transaksi: id,
-                id_katalog_jasa: item.id_katalog_jasa,
-                harga_jasa: item.harga_jasa
-            }));
+            preparedLayanan = layanan_servis.map(item => {
+                const existing = (existingLayanan || []).find(e => e.id_katalog_jasa === item.id_katalog_jasa);
+                let is_verify = false;
+                if (existing && existing.is_verify === true && Number(existing.harga_jasa) === Number(item.harga_jasa)) {
+                    is_verify = true;
+                } else {
+                    adaYangFalse = true;
+                }
+                return {
+                    id_transaksi: id,
+                    id_katalog_jasa: item.id_katalog_jasa,
+                    harga_jasa: item.harga_jasa,
+                    is_verify: is_verify
+                };
+            });
             const { error: errL } = await supabaseAdmin.from("layanan_servis").insert(preparedLayanan);
             if (errL) throw errL;
         }
 
         // 3. Insert Detail Transaksi (Produk) Baru
+        let preparedProduk = [];
         if (detail_transaksi && detail_transaksi.length > 0) {
-            const preparedProduk = detail_transaksi.map(item => ({
-                id_transaksi: id,
-                id_katalog_produk: item.id_katalog_produk,
-                harga_produk: item.harga_produk,
-                jumlah: item.jumlah
-            }));
+            preparedProduk = detail_transaksi.map(item => {
+                const existing = (existingProduk || []).find(e => e.id_katalog_produk === item.id_katalog_produk);
+                let is_verify = false;
+                if (existing && existing.is_verify === true && 
+                    Number(existing.harga_produk) === Number(item.harga_produk) && 
+                    Number(existing.jumlah) === Number(item.jumlah)) {
+                    is_verify = true;
+                } else {
+                    adaYangFalse = true;
+                }
+                return {
+                    id_transaksi: id,
+                    id_katalog_produk: item.id_katalog_produk,
+                    harga_produk: item.harga_produk,
+                    jumlah: item.jumlah,
+                    is_verify: is_verify
+                };
+            });
             const { error: errP } = await supabaseAdmin.from("detail_transaksi").insert(preparedProduk);
             if (errP) throw errP;
         }
 
-        // 4. Hitung Total Bayar Baru
+        // 4. Hitung Total Bayar Baru (HANYA MENGHITUNG YANG TRUE)
         let total = 0;
-        if (layanan_servis) {
-            layanan_servis.forEach(item => total += Number(item.harga_jasa));
+        if (preparedLayanan.length > 0) {
+            preparedLayanan.forEach(item => {
+                if (item.is_verify) total += Number(item.harga_jasa);
+            });
         }
-        if (detail_transaksi) {
-            detail_transaksi.forEach(item => total += (Number(item.harga_produk) * Number(item.jumlah)));
+        if (preparedProduk.length > 0) {
+            preparedProduk.forEach(item => {
+                if (item.is_verify) total += (Number(item.harga_produk) * Number(item.jumlah));
+            });
         }
 
         // TAMBAHKAN BIAYA ANTRIAN TOKO
@@ -368,9 +446,9 @@ router.post("/:id/simpan", async (req, res) => {
 
         if (errTrx) throw errTrx;
 
-        // CEK: Jika status sedang "dikerjakan", ubah ke "verifikasi_perubahan"
+        // CEK: Jika status sedang "dikerjakan" dan ada penawaran baru (adaYangFalse), ubah ke "verifikasi_perubahan"
         // Teknisi mengubah item saat pengerjaan → perlu persetujuan pengguna
-        if (trx.status_servis === "dikerjakan") {
+        if (trx.status_servis === "dikerjakan" && adaYangFalse) {
             const { data: verifTrx, error: verifError } = await supabaseAdmin
                 .from("transaksi")
                 .update({ status_servis: "verifikasi_perubahan" })
