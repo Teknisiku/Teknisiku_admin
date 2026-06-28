@@ -4,6 +4,7 @@ const { createClient } = require("@supabase/supabase-js");
 const multer = require("multer");
 const { v4: uuidv4 } = require("uuid");
 const sharp = require("sharp");
+const { sendNotification } = require("./notifikasi");
 
 const supabase = createClient(
     process.env.SUPABASE_URL,
@@ -78,6 +79,51 @@ router.get("/", async (req, res) => {
     }
 });
 
+// [GET] List Riwayat Transaksi KHUSUS TEKNISI (Hanya Hitung Selesai)
+router.get("/riwayat-teknisi", async (req, res) => {
+    try {
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+
+        const { data: profile } = await supabaseAdmin
+            .from("pengguna")
+            .select("role")
+            .eq("id_user", user.id)
+            .single();
+
+        if (!profile || (profile.role !== "teknisi" && profile.role !== "admin")) {
+            return res.status(403).json({ message: "Akses ditolak" });
+        }
+
+        const { data: teknisiData, error: teknisiError } = await supabaseAdmin
+            .from("teknisi")
+            .select("id_teknisi")
+            .eq("id_user", user.id)
+            .single();
+
+        if (teknisiError || !teknisiData) {
+            return res.status(404).json({ message: "Data teknisi tidak ditemukan." });
+        }
+
+        const idTeknisi = teknisiData.id_teknisi;
+
+        const { data, error } = await supabaseAdmin
+            .from("transaksi")
+            .select("id_transaksi, status_servis")
+            .eq("id_teknisi", idTeknisi)
+            .eq("status_servis", "selesai");
+
+        if (error) throw error;
+        res.status(200).json(data);
+    } catch (error) {
+        console.error("Fetch Riwayat Teknisi Error:", error.message);
+        res.status(500).json({ message: error.message });
+    }
+});
+
 // [GET] List Transaksi KHUSUS TEKNISI
 router.get("/untuk-teknisi", async (req, res) => {
     try {
@@ -103,10 +149,10 @@ router.get("/untuk-teknisi", async (req, res) => {
             return res.status(403).json({ message: "Akses ditolak" });
         }
 
-        // 3. Cari id_teknisi berdasarkan id_user yang login
+        // 3. Cari id_teknisi dan id_cabang berdasarkan id_user yang login
         const { data: teknisiData, error: teknisiError } = await supabaseAdmin
             .from("teknisi")
-            .select("id_teknisi")
+            .select("id_teknisi, id_cabang")
             .eq("id_user", user.id)
             .single();
 
@@ -117,13 +163,21 @@ router.get("/untuk-teknisi", async (req, res) => {
         }
 
         const idTeknisi = teknisiData.id_teknisi;
+        const idCabang = teknisiData.id_cabang;
 
-        // 4. Ambil transaksi milik teknisi ini ATAU yang menunggu tanpa teknisi
+        // 4. Ambil transaksi milik teknisi ini ATAU yang menunggu tanpa teknisi (di cabang yang sama)
+        let orCondition = `id_teknisi.eq.${idTeknisi}`;
+        if (idCabang) {
+            orCondition += `,and(status_servis.eq.menunggu,id_teknisi.is.null,id_cabang.eq.${idCabang})`;
+        } else {
+            orCondition += `,and(status_servis.eq.menunggu,id_teknisi.is.null)`;
+        }
+
         const { data, error } = await supabaseAdmin
             .from("transaksi")
             .select(`
                 *,
-                pengguna:id_user (nama, no_telp),
+                pengguna:id_user (nama, no_telp, gambar_profile),
                 cabang:id_cabang (nama_cabang, alamat_lengkap, koordinat_gps),
                 teknisi:id_teknisi (
                     id_teknisi,
@@ -137,9 +191,7 @@ router.get("/untuk-teknisi", async (req, res) => {
                     foto_perangkat
                 )
             `)
-            .or(
-                `id_teknisi.eq.${idTeknisi},and(status_servis.eq.menunggu,id_teknisi.is.null)`
-            )
+            .or(orCondition)
             .not("status_servis", "in", `("selesai","dibatalkan")`)
             .order("created_at", { ascending: false });
 
@@ -265,7 +317,7 @@ router.post("/", async (req, res) => {
                     tipe_antrian,
                     status_servis: "menunggu", // Status awal transaksi
                     total_bayar: initialTotal,
-                    metode_bayar: metode_bayar || "cash",
+                    metode_bayar: metode_bayar || null,
                     kode_qr: `QR-${Date.now()}`,
                     deskripsi_konsultasi,
                 },
@@ -325,6 +377,13 @@ router.patch("/:id", async (req, res) => {
             });
         }
 
+        // 0. Ambil data lama sebelum update (untuk cek transisi status atau id_toko jika diperlukan)
+        const { data: oldData } = await supabaseAdmin
+            .from("transaksi")
+            .select("status_servis, cabang:id_cabang (id_toko)")
+            .eq("id_transaksi", id)
+            .single();
+
         // 1. Eksekusi update pada tabel Transaksi
         const { data, error } = await supabaseAdmin
             .from("transaksi")
@@ -340,23 +399,56 @@ router.patch("/:id", async (req, res) => {
                 .json({ message: "Transaksi tidak ditemukan" });
         }
 
-        // 2. REKALKULASI: Jika tipe_antrian diubah, hitung ulang total_bayar berdasarkan fee antrian
+        // LOGIKA PENOLAKAN / PEMBATALAN: 
+        // Jika user membatalkan ATAU menolak perubahan biaya (status kembali ke dikerjakan dari verifikasi_perubahan)
+        let needRecalculate = false;
         if (updateData.tipe_antrian && updateData.tipe_antrian !== data.tipe_antrian) {
+            needRecalculate = true;
+        }
+
+        if (
+            updateData.status_servis === 'dibatalkan' || 
+            (updateData.status_servis === 'dikerjakan' && oldData?.status_servis === 'verifikasi_perubahan')
+        ) {
+            // Hapus semua penawaran yang belum diverifikasi
+            await supabaseAdmin.from("layanan_servis").delete().eq("id_transaksi", id).eq("is_verify", false);
+            await supabaseAdmin.from("detail_transaksi").delete().eq("id_transaksi", id).eq("is_verify", false);
+            needRecalculate = true;
+            
+            // KASUS PENGGUNA MENOLAK PERUBAHAN
+            if (updateData.status_servis === 'dikerjakan' && oldData?.status_servis === 'verifikasi_perubahan') {
+                const teknisiUserId = oldData?.teknisi?.id_user;
+                if (teknisiUserId) {
+                    await sendNotification({
+                        id_user: teknisiUserId,
+                        title: "Penawaran Ditolak",
+                        body: `Pelanggan menolak penawaran perubahan harga untuk ${oldData?.perangkat?.nama || 'Perangkat'}. Status dikembalikan.`,
+                        type: "transaksi",
+                        relation_id: id
+                    });
+                }
+            }
+        }
+
+        // 2. REKALKULASI: Jika tipe_antrian diubah atau penawaran ditolak, hitung ulang total_bayar
+        if (needRecalculate) {
             const { data: jasaList } = await supabaseAdmin
                 .from("layanan_servis")
                 .select("harga_jasa")
-                .eq("id_transaksi", id);
+                .eq("id_transaksi", id)
+                .eq("is_verify", true);
 
             const { data: produkList } = await supabaseAdmin
                 .from("detail_transaksi")
                 .select("harga_produk, jumlah")
-                .eq("id_transaksi", id);
+                .eq("id_transaksi", id)
+                .eq("is_verify", true);
 
             let totalDetail = 0;
             if (jasaList) jasaList.forEach(item => totalDetail += Number(item.harga_jasa));
             if (produkList) produkList.forEach(item => totalDetail += Number(item.harga_produk) * Number(item.jumlah));
 
-            const idToko = data.cabang?.id_toko;
+            const idToko = oldData?.cabang?.id_toko;
             let feeAntrian = 0;
             if (idToko) {
                 const { data: settings } = await supabaseAdmin
@@ -366,12 +458,15 @@ router.patch("/:id", async (req, res) => {
                     .single();
 
                 if (settings) {
-                    feeAntrian = updateData.tipe_antrian === "express"
+                    const currentTipe = updateData.tipe_antrian || data.tipe_antrian;
+                    feeAntrian = currentTipe === "express"
                         ? Number(settings.harga_express)
                         : Number(settings.harga_regular);
-                } else if (updateData.tipe_antrian === "express") {
+                } else if ((updateData.tipe_antrian || data.tipe_antrian) === "express") {
                     feeAntrian = 25000;
                 }
+            } else if ((updateData.tipe_antrian || data.tipe_antrian) === "express") {
+                feeAntrian = 25000;
             }
 
             const newTotal = totalDetail + feeAntrian;

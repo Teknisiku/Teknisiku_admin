@@ -142,20 +142,54 @@ router.get("/list", async (req, res) => {
         // 2. Branch count per toko
         const { data: cabangData, error: cabangError } = await supabase
             .from("cabang")
-            .select("id_toko, id_cabang")
+            .select("id_toko, id_cabang, status_toko, created_at")
             .eq("status_approval", "aktif")
-            .eq("status_toko", true);
+            .eq("status_toko", true)
+            .order("created_at", { ascending: true });
         if (cabangError) throw cabangError;
 
         const branchCountMap = {};
         const cabangTokoMap = {};
         const cabangIds = [];
+        const cabangUtamaMap = {};
+        const isTokoOpenMap = {};
+
         if (cabangData) {
             cabangData.forEach(c => {
                 branchCountMap[c.id_toko] = (branchCountMap[c.id_toko] || 0) + 1;
                 cabangTokoMap[c.id_cabang] = c.id_toko;
                 cabangIds.push(c.id_cabang);
+
+                // Assuming the first branch fetched (oldest) is the main branch
+                if (!cabangUtamaMap[c.id_toko]) {
+                    cabangUtamaMap[c.id_toko] = c.id_cabang;
+                    isTokoOpenMap[c.id_toko] = c.status_toko;
+                } else if (c.status_toko) {
+                    // If any branch is open, the Toko is open
+                    isTokoOpenMap[c.id_toko] = true;
+                }
             });
+        }
+
+        // Fetch catalog counts for main branches
+        const cabangUtamaIds = Object.values(cabangUtamaMap);
+        let totalLayananMap = {};
+        if (cabangUtamaIds.length > 0) {
+            const [{ data: jasaData }, { data: produkData }] = await Promise.all([
+                supabase.from("katalog_jasa").select("id_cabang").in("id_cabang", cabangUtamaIds),
+                supabase.from("katalog_produk").select("id_cabang").in("id_cabang", cabangUtamaIds)
+            ]);
+
+            if (jasaData) {
+                jasaData.forEach(j => {
+                    totalLayananMap[j.id_cabang] = (totalLayananMap[j.id_cabang] || 0) + 1;
+                });
+            }
+            if (produkData) {
+                produkData.forEach(p => {
+                    totalLayananMap[p.id_cabang] = (totalLayananMap[p.id_cabang] || 0) + 1;
+                });
+            }
         }
 
         // 3. Ratings from transaksi
@@ -194,17 +228,22 @@ router.get("/list", async (req, res) => {
 
         // 5. Build result
         const result = tokoList.map(toko => {
-            const rd = reviewMap[toko.id_toko];
+            const idToko = toko.id_toko;
+            const rd = reviewMap[idToko];
             const avgRating = rd ? (rd.total / rd.count) : 0;
+            const mainCabangId = cabangUtamaMap[idToko];
+
             return {
-                id_toko: toko.id_toko,
+                id_toko: idToko,
                 nama_toko: toko.nama_toko,
                 logo_toko: toko.logo_toko,
                 deskripsi: toko.deskripsi,
-                total_cabang: branchCountMap[toko.id_toko] || 0,
+                total_cabang: branchCountMap[idToko] || 0,
                 rating: avgRating > 0 ? Number(avgRating.toFixed(1)) : null,
                 review_count: rd?.count || 0,
-                platform: platformMap[toko.id_toko] || [],
+                platform: platformMap[idToko] || [],
+                is_open: isTokoOpenMap[idToko] || false,
+                total_layanan: mainCabangId ? (totalLayananMap[mainCabangId] || 0) : 0,
             };
         });
 
@@ -230,28 +269,63 @@ router.get("/search", async (req, res) => {
 
         if (error) throw error;
 
-        // Also get branch count for each
+        // Also get branch count and main branch catalog count for each
         const ids = data.map(t => t.id_toko);
         let branchCountMap = {};
+        let cabangUtamaMap = {};
+        let isTokoOpenMap = {};
+        let totalLayananMap = {};
+
         if (ids.length > 0) {
             const { data: cabangData } = await supabase
                 .from("cabang")
-                .select("id_toko, id_cabang")
+                .select("id_toko, id_cabang, status_toko, created_at")
                 .in("id_toko", ids)
                 .eq("status_approval", "aktif")
-                .eq("status_toko", true);
+                .eq("status_toko", true)
+                .order("created_at", { ascending: true });
 
             if (cabangData) {
                 cabangData.forEach(c => {
                     branchCountMap[c.id_toko] = (branchCountMap[c.id_toko] || 0) + 1;
+                    if (!cabangUtamaMap[c.id_toko]) {
+                        cabangUtamaMap[c.id_toko] = c.id_cabang;
+                        isTokoOpenMap[c.id_toko] = c.status_toko;
+                    } else if (c.status_toko) {
+                        isTokoOpenMap[c.id_toko] = true;
+                    }
                 });
+            }
+
+            const cabangUtamaIds = Object.values(cabangUtamaMap);
+            if (cabangUtamaIds.length > 0) {
+                const [{ data: jasaData }, { data: produkData }] = await Promise.all([
+                    supabase.from("katalog_jasa").select("id_cabang").in("id_cabang", cabangUtamaIds),
+                    supabase.from("katalog_produk").select("id_cabang").in("id_cabang", cabangUtamaIds)
+                ]);
+
+                if (jasaData) {
+                    jasaData.forEach(j => {
+                        totalLayananMap[j.id_cabang] = (totalLayananMap[j.id_cabang] || 0) + 1;
+                    });
+                }
+                if (produkData) {
+                    produkData.forEach(p => {
+                        totalLayananMap[p.id_cabang] = (totalLayananMap[p.id_cabang] || 0) + 1;
+                    });
+                }
             }
         }
 
-        const result = data.map(t => ({
-            ...t,
-            total_cabang: branchCountMap[t.id_toko] || 0,
-        }));
+        const result = data.map(t => {
+            const mainCabangId = cabangUtamaMap[t.id_toko];
+            return {
+                ...t,
+                total_cabang: branchCountMap[t.id_toko] || 0,
+                is_open: isTokoOpenMap[t.id_toko] || false,
+                total_layanan: mainCabangId ? (totalLayananMap[mainCabangId] || 0) : 0,
+            };
+        });
 
         res.status(200).json(result);
     } catch (error) {

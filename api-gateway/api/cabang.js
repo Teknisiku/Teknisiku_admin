@@ -109,6 +109,58 @@ router.get("/", async (req, res) => {
     }
 });
 
+// 1b. [GET] List Cabang by Owner ID
+router.get("/owner/:id", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { error: authError } = await getAuthUser(req);
+        if (authError) return res.status(401).json({ message: authError });
+
+        const { data: cabangList, error } = await supabaseAdmin
+            .from("cabang")
+            .select("*, toko:id_toko(nama_toko, logo_toko, deskripsi)")
+            .eq("id_owner", id)
+            .order("created_at", { ascending: true });
+
+        if (error) throw error;
+
+        if (!cabangList || cabangList.length === 0) {
+            return res.status(200).json({ data: [] });
+        }
+
+        // Ambil rating asli dari transaksi untuk setiap cabang
+        const cabangIds = cabangList.map(c => c.id_cabang);
+        const { data: reviews, error: reviewError } = await supabaseAdmin
+            .from("transaksi")
+            .select("id_cabang, skor_review")
+            .in("id_cabang", cabangIds)
+            .not("skor_review", "is", null);
+
+        const reviewMap = {};
+        if (!reviewError && reviews) {
+            reviews.forEach(r => {
+                if (!reviewMap[r.id_cabang]) reviewMap[r.id_cabang] = { total: 0, count: 0 };
+                reviewMap[r.id_cabang].total += r.skor_review;
+                reviewMap[r.id_cabang].count++;
+            });
+        }
+
+        const result = cabangList.map(c => {
+            const ratingData = reviewMap[c.id_cabang];
+            const avgRating = ratingData ? (ratingData.total / ratingData.count) : 0;
+            return {
+                ...c,
+                rating: avgRating > 0 ? avgRating.toFixed(1) : null,
+                review_count: ratingData ? ratingData.count : 0
+            };
+        });
+
+        res.status(200).json({ data: result });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
 // 2. [POST] Tambah Cabang Baru
 router.post("/", upload.single("gambar"), async (req, res) => {
     try {
@@ -123,6 +175,31 @@ router.post("/", upload.single("gambar"), async (req, res) => {
             alamat_lengkap,
             koordinat_gps
         } = req.body;
+
+        // Validasi Transaksi Aktif (Mencegah user daftar cabang saat masih ada pesanan berjalan)
+        const { data: activeTrx, error: trxError } = await supabaseAdmin
+            .from("transaksi")
+            .select("id_transaksi")
+            .eq("id_user", id_owner) // id_owner pada body merupakan id_user yang sedang login
+            .not("status_servis", "in", '("selesai","dibatalkan","ditolak")')
+            .limit(1);
+        
+        // Validasi Perangkat Aktif
+        const { data: activeDevice, error: devError } = await supabaseAdmin
+            .from("perangkat")
+            .select("id_perangkat")
+            .eq("id_user", id_owner)
+            .not("status", "in", '("normal","selesai","dibatalkan")')
+            .limit(1);
+
+        if (trxError) throw trxError;
+        if (devError) throw devError;
+
+        if ((activeTrx && activeTrx.length > 0) || (activeDevice && activeDevice.length > 0)) {
+            return res.status(400).json({
+                message: "Akses ditolak. Pastikan Anda tidak memiliki pesanan (invoice) atau perangkat yang belum selesai diservis!",
+            });
+        }
 
         let gambarUrl = null;
 

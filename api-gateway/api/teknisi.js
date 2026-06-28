@@ -86,6 +86,31 @@ router.post(
                 });
             }
 
+            // 1.5. Validasi Transaksi Aktif (Mencegah user daftar saat masih ada pesanan berjalan)
+            const { data: activeTrx, error: trxError } = await supabaseAdmin
+                .from("transaksi")
+                .select("id_transaksi")
+                .eq("id_user", user.id)
+                .not("status_servis", "in", '("selesai","dibatalkan","ditolak")')
+                .limit(1);
+            
+            // 1.6. Validasi Perangkat Aktif
+            const { data: activeDevice, error: devError } = await supabaseAdmin
+                .from("perangkat")
+                .select("id_perangkat")
+                .eq("id_user", user.id)
+                .not("status", "in", '("normal","selesai","dibatalkan")')
+                .limit(1);
+
+            if (trxError) throw trxError;
+            if (devError) throw devError;
+
+            if ((activeTrx && activeTrx.length > 0) || (activeDevice && activeDevice.length > 0)) {
+                return res.status(400).json({
+                    message: "Akses ditolak. Pastikan Anda tidak memiliki pesanan (invoice) atau perangkat yang belum selesai diservis!",
+                });
+            }
+
             // Helper Upload menggunakan supabaseAdmin agar bypass RLS storage jika perlu
             const uploadFile = async (file, folderName) => {
                 const fileExt = file.originalname.split(".").pop();

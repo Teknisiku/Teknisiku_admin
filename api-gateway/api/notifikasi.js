@@ -91,13 +91,22 @@ async function sendNotification({ id_user, title, body, type, relation_id }) {
 // ==========================================
 router.post("/update-fcm", async (req, res) => {
     try {
+        console.log("[FCM-DEBUG] /update-fcm called");
         const token = req.headers.authorization?.split(" ")[1];
-        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+        console.log(`[FCM-DEBUG] Received token exactly: "${token}"`);
+        if (!token) {
+            console.log("[FCM-DEBUG] Missing token");
+            return res.status(401).json({ message: "Unauthenticated" });
+        }
 
         const { data: { user }, error: authError } = await supabase.auth.getUser(token);
-        if (authError || !user) return res.status(401).json({ message: "Token tidak valid" });
+        if (authError || !user) {
+            console.log("[FCM-DEBUG] Token invalid:", authError);
+            return res.status(401).json({ message: "Token tidak valid" });
+        }
 
         const { fcm_token } = req.body;
+        console.log("[FCM-DEBUG] FCM token to update:", fcm_token, "for user:", user.id);
         if (!fcm_token) return res.status(400).json({ message: "FCM Token wajib diisi" });
 
         const { data, error } = await supabase
@@ -106,13 +115,18 @@ router.post("/update-fcm", async (req, res) => {
             .eq("id_user", user.id)
             .select();
 
-        if (error) throw error;
+        if (error) {
+            console.log("[FCM-DEBUG] DB Update error:", error);
+            throw error;
+        }
 
+        console.log("[FCM-DEBUG] Update successful:", data);
         res.status(200).json({
             message: "FCM Token berhasil diperbarui!",
             data: data
         });
     } catch (error) {
+        console.error("[FCM-DEBUG] Internal error:", error);
         res.status(500).json({ message: error.message });
     }
 });
@@ -131,12 +145,14 @@ router.post("/delete-fcm", async (req, res) => {
         const { error } = await supabase
             .from("pengguna")
             .update({ fcm_token: null })
-            .eq("id_user", user.id);
+            .eq("id_user", user.id)
+            .select();
 
         if (error) throw error;
 
         res.status(200).json({
-            message: "FCM Token berhasil dihapus!"
+            message: "FCM Token berhasil dihapus!",
+            data: data
         });
     } catch (error) {
         res.status(500).json({ message: error.message });

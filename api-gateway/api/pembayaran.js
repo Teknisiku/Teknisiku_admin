@@ -114,7 +114,10 @@ router.post("/create-transaction", async (req, res) => {
                 gross_amount: amount
             },
             customer_details: customer_details,
-            item_details: item_details
+            item_details: item_details,
+            callbacks: {
+                finish: `teknisiku://payment-success`
+            }
         };
 
         const transaction = await snap.createTransaction(parameter);
