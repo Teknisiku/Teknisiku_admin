@@ -24,8 +24,7 @@ const authenticateToken = (req, res, next) => {
 
     // Verifikasi otomatis pakai kunci dari URL Supabase
     jwt.verify(token, getKey, { 
-        algorithms: ['ES256'],
-        ignoreExpiration: isMobile // Abaikan kedaluwarsa JWT jika dari mobile
+        algorithms: ['ES256']
     }, (err, user) => {
         if (err) {
             console.error("JWT Error:", err.message);

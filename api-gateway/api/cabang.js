@@ -356,8 +356,19 @@ router.get("/brand-summary", async (req, res) => {
 router.post("/update/:id", upload.single("gambar"), async (req, res) => {
     try {
         const { id } = req.params;
-        const { error: authError } = await getAuthUser(req);
+        const { error: authError, user } = await getAuthUser(req);
         if (authError) return res.status(401).json({ message: authError });
+
+        // Verifikasi kepemilikan
+        const { data: currentCabang, error: fetchError } = await supabaseAdmin
+            .from("cabang")
+            .select("id_owner")
+            .eq("id_cabang", id)
+            .single();
+            
+        if (fetchError || !currentCabang || currentCabang.id_owner !== user.id) {
+            return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik cabang ini" });
+        }
 
         const allowedFields = [
             "nama_cabang",
@@ -497,8 +508,19 @@ router.post("/update/:id", upload.single("gambar"), async (req, res) => {
 router.delete("/:id", async (req, res) => {
     try {
         const { id } = req.params;
-        const { error: authError } = await getAuthUser(req);
+        const { error: authError, user } = await getAuthUser(req);
         if (authError) return res.status(401).json({ message: authError });
+
+        // Verifikasi kepemilikan
+        const { data: currentCabang, error: fetchError } = await supabaseAdmin
+            .from("cabang")
+            .select("id_owner")
+            .eq("id_cabang", id)
+            .single();
+            
+        if (fetchError || !currentCabang || currentCabang.id_owner !== user.id) {
+            return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik cabang ini" });
+        }
 
         const { error } = await supabaseAdmin
             .from("cabang")

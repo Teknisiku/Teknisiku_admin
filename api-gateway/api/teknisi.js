@@ -345,9 +345,12 @@ router.delete("/:id", async (req, res) => {
 
         if (!token) return res.status(401).json({ message: "Unauthenticated" });
 
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+
         const { data: dataTeknisi, error: findError } = await supabaseAdmin
             .from("teknisi")
-            .select("id_user")
+            .select("id_user, id_cabang")
             .eq("id_teknisi", id)
             .single();
 
@@ -355,6 +358,17 @@ router.delete("/:id", async (req, res) => {
             return res
                 .status(404)
                 .json({ message: "Data teknisi tidak ditemukan" });
+        }
+
+        // Cek owner cabang
+        const { data: cabang, error: cabangError } = await supabaseAdmin
+            .from("cabang")
+            .select("id_owner")
+            .eq("id_cabang", dataTeknisi.id_cabang)
+            .single();
+            
+        if (cabangError || !cabang || cabang.id_owner !== user.id) {
+            return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik cabang ini" });
         }
 
         const userId = dataTeknisi.id_user;
@@ -389,16 +403,31 @@ router.post("/:id/approve", async (req, res) => {
         const token = req.headers.authorization?.split(" ")[1];
         if (!token) return res.status(401).json({ message: "Unauthenticated" });
 
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+
         // 1. Dapatkan id_user dari teknisi
         const { data: dataTeknisi, error: findError } = await supabaseAdmin
             .from("teknisi")
-            .select("id_user")
+            .select("id_user, id_cabang")
             .eq("id_teknisi", id)
             .single();
 
         if (findError || !dataTeknisi) {
             return res.status(404).json({ message: "Data teknisi tidak ditemukan" });
         }
+
+        // Cek owner cabang
+        const { data: cabang, error: cabangError } = await supabaseAdmin
+            .from("cabang")
+            .select("id_owner")
+            .eq("id_cabang", dataTeknisi.id_cabang)
+            .single();
+            
+        if (cabangError || !cabang || cabang.id_owner !== user.id) {
+            return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik cabang ini" });
+        }
+
         const userId = dataTeknisi.id_user;
 
         // 2. Update status_aktif = true
@@ -444,16 +473,31 @@ router.post("/:id/reject", async (req, res) => {
         const token = req.headers.authorization?.split(" ")[1];
         if (!token) return res.status(401).json({ message: "Unauthenticated" });
 
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+
         // 1. Dapatkan id_user dari teknisi
         const { data: dataTeknisi, error: findError } = await supabaseAdmin
             .from("teknisi")
-            .select("id_user")
+            .select("id_user, id_cabang")
             .eq("id_teknisi", id)
             .single();
 
         if (findError || !dataTeknisi) {
             return res.status(404).json({ message: "Data teknisi tidak ditemukan" });
         }
+
+        // Cek owner cabang
+        const { data: cabang, error: cabangError } = await supabaseAdmin
+            .from("cabang")
+            .select("id_owner")
+            .eq("id_cabang", dataTeknisi.id_cabang)
+            .single();
+            
+        if (cabangError || !cabang || cabang.id_owner !== user.id) {
+            return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik cabang ini" });
+        }
+
         const userId = dataTeknisi.id_user;
 
         // 2. Hapus data dari tabel teknisi

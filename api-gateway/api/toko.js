@@ -44,6 +44,23 @@ const uploadToSupabase = async (file, folderPath) => {
     return publicUrl;
 };
 
+// Helper: Autentikasi User
+const getAuthUser = async (req) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader) return { error: "Unauthenticated: No token provided" };
+
+    const token = authHeader.split(" ")[1];
+    if (!token) return { error: "Unauthenticated: Token missing" };
+
+    const {
+        data: { user },
+        error,
+    } = await supabase.auth.getUser(token);
+
+    if (error || !user) return { error: "Token Invalid atau Expired" };
+    return { user };
+};
+
 // --- ROUTES API TOKO ---
 
 // 1. GET ALL TOKO
@@ -92,6 +109,9 @@ router.get("/user/:userId", async (req, res) => {
 // 2. CREATE TOKO (POST)
 router.post("/", uploadTokoFiles, async (req, res) => {
     try {
+        const { error: authError, user } = await getAuthUser(req);
+        if (authError) return res.status(401).json({ message: authError });
+
         const { nama_toko, deskripsi } = req.body;
         let insertData = { nama_toko, deskripsi };
 
@@ -115,7 +135,24 @@ router.post("/", uploadTokoFiles, async (req, res) => {
 // 3. UPDATE TOKO (Gunakan POST agar file terbaca sempurna)
 router.post("/:id", uploadTokoFiles, async (req, res) => {
     try {
+        const { error: authError, user } = await getAuthUser(req);
+        if (authError) return res.status(401).json({ message: authError });
+
         const { id } = req.params;
+
+        // Check ownership
+        const { data: cabang, error: cabangError } = await supabase
+            .from("cabang")
+            .select("id_cabang")
+            .eq("id_toko", id)
+            .eq("id_owner", user.id)
+            .limit(1)
+            .single();
+            
+        if (cabangError || !cabang) {
+            return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik toko ini" });
+        }
+
         const { nama_toko, deskripsi } = req.body;
 
         let updateData = {};
@@ -153,7 +190,25 @@ router.post("/:id", uploadTokoFiles, async (req, res) => {
 // 4. DELETE TOKO
 router.delete("/:id", async (req, res) => {
     try {
-        const { error } = await supabase.from("toko").delete().eq("id_toko", req.params.id);
+        const { error: authError, user } = await getAuthUser(req);
+        if (authError) return res.status(401).json({ message: authError });
+
+        const { id } = req.params;
+
+        // Check ownership
+        const { data: cabang, error: cabangError } = await supabase
+            .from("cabang")
+            .select("id_cabang")
+            .eq("id_toko", id)
+            .eq("id_owner", user.id)
+            .limit(1)
+            .single();
+            
+        if (cabangError || !cabang) {
+            return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik toko ini" });
+        }
+
+        const { error } = await supabase.from("toko").delete().eq("id_toko", id);
         if (error) throw error;
         res.status(200).json({ message: "Toko berhasil dihapus" });
     } catch (error) {
@@ -400,7 +455,24 @@ router.get("/antrian-settings/:id_toko", async (req, res) => {
 // 6. SAVE/UPDATE ANTRIAN SETTINGS (POST)
 router.post("/antrian-settings/:id_toko", async (req, res) => {
     try {
+        const { error: authError, user } = await getAuthUser(req);
+        if (authError) return res.status(401).json({ message: authError });
+
         const { id_toko } = req.params;
+
+        // Check ownership
+        const { data: cabang, error: cabangError } = await supabase
+            .from("cabang")
+            .select("id_cabang")
+            .eq("id_toko", id_toko)
+            .eq("id_owner", user.id)
+            .limit(1)
+            .single();
+            
+        if (cabangError || !cabang) {
+            return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik toko ini" });
+        }
+
         const {
             harga_regular,
             keterangan_regular,

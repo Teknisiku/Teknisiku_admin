@@ -269,9 +269,9 @@ router.post("/", async (req, res) => {
         const token = req.headers.authorization?.split(" ")[1];
         if (!token) return res.status(401).json({ message: "Unauthenticated" });
 
-        const {
-            data: { user },
-        } = await supabase.auth.getUser(token);
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+
         const {
             id_perangkat,
             id_cabang,
@@ -281,6 +281,22 @@ router.post("/", async (req, res) => {
             metode_bayar,
             deskripsi_konsultasi,
         } = req.body;
+
+        // 1. Validasi Kriteria Aktif Cabang
+        const { data: teknisiList } = await supabaseAdmin.from("teknisi").select("id_teknisi").eq("id_cabang", id_cabang).eq("status_aktif", true).limit(1);
+        const hasTeknisiAktif = teknisiList && teknisiList.length > 0;
+
+        const { data: cabangInfo } = await supabaseAdmin.from("cabang").select("id_toko").eq("id_cabang", id_cabang).single();
+        
+        const { data: jamOp } = await supabaseAdmin.from("jam_operasional").select("toko_id").eq("toko_id", cabangInfo?.id_toko).eq("is_libur", false).limit(1);
+        const hasJamOperasional = jamOp && jamOp.length > 0;
+
+        const { data: jasa } = await supabaseAdmin.from("katalog_jasa").select("id_cabang").eq("id_cabang", id_cabang).limit(1);
+        const hasJasa = jasa && jasa.length > 0;
+
+        if (!hasTeknisiAktif || !hasJamOperasional || !hasJasa) {
+            return res.status(400).json({ message: "Cabang saat ini tidak dapat menerima pesanan karena belum memenuhi syarat aktif." });
+        }
 
         // 1. Ambil id_toko dari cabang untuk menentukan harga antrian
         const { data: cabang } = await supabaseAdmin
@@ -349,6 +365,33 @@ router.patch("/:id", async (req, res) => {
         const token = req.headers.authorization?.split(" ")[1];
         if (!token) return res.status(401).json({ message: "Unauthenticated" });
 
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+        
+        const { data: profile } = await supabaseAdmin.from("pengguna").select("role").eq("id_user", user.id).single();
+
+        // 0. Ambil data lama sebelum update (untuk cek transisi status atau id_toko jika diperlukan)
+        const { data: oldData } = await supabaseAdmin
+            .from("transaksi")
+            .select("id_user, status_servis, cabang:id_cabang (id_toko), teknisi:id_teknisi(id_user)")
+            .eq("id_transaksi", id)
+            .single();
+            
+        if (!oldData) {
+            return res.status(404).json({ message: "Transaksi tidak ditemukan" });
+        }
+
+        const isBuyer = user.id === oldData.id_user;
+        const isTechOrAdmin = profile?.role === "admin" || profile?.role === "teknisi";
+
+        if (req.body.skor_review !== undefined || req.body.komentar_review !== undefined || req.body.gambar_review !== undefined) {
+            if (!isBuyer && profile?.role !== "admin") return res.status(403).json({ message: "Hanya pembeli yang dapat memberikan review" });
+        }
+        
+        if (req.body.status_servis !== undefined || req.body.total_bayar !== undefined) {
+            if (!isTechOrAdmin) return res.status(403).json({ message: "Hanya teknisi/admin yang dapat mengubah status servis atau total bayar" });
+        }
+
         // List field yang BOLEH diubah sesuai permintaanmu
         const allowedFields = [
             "tipe_antrian",
@@ -376,13 +419,6 @@ router.patch("/:id", async (req, res) => {
                 message: "Tidak ada data valid yang dikirim untuk diupdate",
             });
         }
-
-        // 0. Ambil data lama sebelum update (untuk cek transisi status atau id_toko jika diperlukan)
-        const { data: oldData } = await supabaseAdmin
-            .from("transaksi")
-            .select("status_servis, cabang:id_cabang (id_toko)")
-            .eq("id_transaksi", id)
-            .single();
 
         // 1. Eksekusi update pada tabel Transaksi
         const { data, error } = await supabaseAdmin
@@ -545,10 +581,15 @@ router.delete("/:id", async (req, res) => {
         const token = req.headers.authorization?.split(" ")[1];
         if (!token) return res.status(401).json({ message: "Unauthenticated" });
 
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+        
+        const { data: profile } = await supabaseAdmin.from("pengguna").select("role").eq("id_user", user.id).single();
+
         // 1. Ambil id_perangkat terkait sebelum transaksi dihapus
         const { data: trx, error: findError } = await supabaseAdmin
             .from("transaksi")
-            .select("id_perangkat")
+            .select("id_perangkat, id_user")
             .eq("id_transaksi", id)
             .single();
 
@@ -556,6 +597,10 @@ router.delete("/:id", async (req, res) => {
             return res
                 .status(404)
                 .json({ message: "Transaksi tidak ditemukan" });
+        }
+        
+        if (profile?.role !== "admin" && trx.id_user !== user.id) {
+            return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik transaksi ini" });
         }
 
         // 2. Hapus Transaksi
