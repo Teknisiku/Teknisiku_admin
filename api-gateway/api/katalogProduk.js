@@ -20,9 +20,18 @@ const upload = multer({
 
 // ======================================
 // GET semua katalog produk + sub_gambar
+// FIX:
+// - filter id_cabang via query param, supaya teknisi hanya
+//   melihat produk milik cabangnya.
+// - filter status_produk via query param. Untuk kebutuhan
+//   "pilih item transaksi" di app teknisi, kirim
+//   ?id_cabang=...&status_produk=aktif dari Flutter.
+//   Jika tidak dikirim, default tetap semua data (untuk admin).
 // ======================================
 router.get("/", async (req, res) => {
-    const { data, error } = await supabase
+    const { id_cabang, status_produk } = req.query;
+
+    let query = supabase
         .from("katalog_produk")
         .select(`
             *,
@@ -31,6 +40,16 @@ router.get("/", async (req, res) => {
                 url_gambar
             )
         `);
+
+    if (id_cabang) {
+        query = query.eq("id_cabang", id_cabang);
+    }
+
+    if (status_produk) {
+        query = query.eq("status_produk", status_produk);
+    }
+
+    const { data, error } = await query;
 
     if (error) {
         return res.status(400).json({ error: error.message });
