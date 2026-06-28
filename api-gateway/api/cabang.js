@@ -47,13 +47,17 @@ router.get("/", async (req, res) => {
         const { error: authError } = await getAuthUser(req);
         if (authError) return res.status(401).json({ message: authError });
 
-        // Ambil cabang yang aktif & disetujui, join dengan toko
-        const { data: cabangList, error } = await supabaseAdmin
+        const { all } = req.query;
+        let query = supabaseAdmin
             .from("cabang")
             .select("*, toko:id_toko(nama_toko, logo_toko, deskripsi)")
-            .eq("status_approval", "aktif")
-            .eq("status_toko", true)
             .order("created_at", { ascending: false });
+
+        if (all !== "true") {
+            query = query.eq("status_approval", "aktif").eq("status_toko", true);
+        }
+
+        const { data: cabangList, error } = await query;
 
         if (error) throw error;
 
@@ -630,7 +634,52 @@ router.get("/:id/detail", async (req, res) => {
         const rataRataSkor = jumlahReview > 0 ? (totalSkor / jumlahReview).toFixed(1) : 0;
         const persenPuas = jumlahReview > 0 ? ((jumlahPuas / jumlahReview) * 100).toFixed(0) : 0;
 
-        // 5. Gabungkan dan kirim response
+        // 5. Kriteria Aktif (Validasi Syarat Buka Toko)
+        // a. Minimal ada satu teknisi yang aktif
+        const hasTeknisiAktif = teknisi.some(t => t.status_aktif === true);
+
+        // b. Minimal ada metode pembayaran Cash
+        const { data: metodeCash, error: cashError } = await supabaseAdmin
+            .from("metode_pembayaran_toko")
+            .select("id_toko")
+            .eq("id_toko", cabang.id_toko)
+            .eq("jenis_pembayaran", "Cash")
+            .eq("is_aktif", true)
+            .limit(1);
+        const hasCash = (!cashError && metodeCash && metodeCash.length > 0);
+
+        // c. Minimal ada satu jam operasional
+        const { data: jamOp, error: jamError } = await supabaseAdmin
+            .from("jam_operasional")
+            .select("toko_id")
+            .eq("toko_id", cabang.id_toko)
+            .limit(1);
+        const hasJamOperasional = (!jamError && jamOp && jamOp.length > 0);
+
+        // d. Minimal ada satu produk dan jasa
+        const { data: produk, error: produkError } = await supabaseAdmin
+            .from("katalog_produk")
+            .select("id_cabang")
+            .eq("id_cabang", id)
+            .limit(1);
+        const hasProduk = (!produkError && produk && produk.length > 0);
+
+        const { data: jasa, error: jasaError } = await supabaseAdmin
+            .from("katalog_jasa")
+            .select("id_cabang")
+            .eq("id_cabang", id)
+            .limit(1);
+        const hasJasa = (!jasaError && jasa && jasa.length > 0);
+
+        const kriteria_aktif = {
+            has_teknisi: hasTeknisiAktif,
+            has_cash: hasCash,
+            has_jam_operasional: hasJamOperasional,
+            has_produk: hasProduk,
+            has_jasa: hasJasa
+        };
+
+        // 6. Gabungkan dan kirim response
         const tokoInfo = cabang.toko || {};
         const namaToko = tokoInfo.nama_toko || null;
         const logo_toko = tokoInfo.logo_toko || null;
@@ -649,7 +698,8 @@ router.get("/:id/detail", async (req, res) => {
             persen_puas: Number(persenPuas),
             total_teknisi: teknisi.length,
             teknisi: teknisi,
-            reviews: reviews
+            reviews: reviews,
+            kriteria_aktif: kriteria_aktif
         });
 
     } catch (error) {

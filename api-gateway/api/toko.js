@@ -57,6 +57,38 @@ router.get("/", async (req, res) => {
     }
 });
 
+// GET TOKO BY USER ID (Owner)
+router.get("/user/:userId", async (req, res) => {
+    try {
+        const { userId } = req.params;
+        
+        // Cari cabang yang dimiliki user ini
+        const { data: cabang, error: cabangError } = await supabase
+            .from("cabang")
+            .select("id_toko")
+            .eq("id_owner", userId)
+            .limit(1)
+            .single();
+            
+        if (cabangError && cabangError.code !== 'PGRST116') throw cabangError;
+        if (!cabang) {
+            return res.status(404).json({ message: "Toko tidak ditemukan untuk user ini" });
+        }
+        
+        // Ambil data toko
+        const { data: toko, error: tokoError } = await supabase
+            .from("toko")
+            .select("*")
+            .eq("id_toko", cabang.id_toko)
+            .single();
+            
+        if (tokoError) throw tokoError;
+        res.status(200).json(toko);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
 // 2. CREATE TOKO (POST)
 router.post("/", uploadTokoFiles, async (req, res) => {
     try {
