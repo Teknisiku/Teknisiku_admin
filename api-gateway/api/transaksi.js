@@ -79,6 +79,51 @@ router.get("/", async (req, res) => {
     }
 });
 
+// [GET] List Riwayat Transaksi KHUSUS TEKNISI (Hanya Hitung Selesai)
+router.get("/riwayat-teknisi", async (req, res) => {
+    try {
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+
+        const { data: profile } = await supabaseAdmin
+            .from("pengguna")
+            .select("role")
+            .eq("id_user", user.id)
+            .single();
+
+        if (!profile || (profile.role !== "teknisi" && profile.role !== "admin")) {
+            return res.status(403).json({ message: "Akses ditolak" });
+        }
+
+        const { data: teknisiData, error: teknisiError } = await supabaseAdmin
+            .from("teknisi")
+            .select("id_teknisi")
+            .eq("id_user", user.id)
+            .single();
+
+        if (teknisiError || !teknisiData) {
+            return res.status(404).json({ message: "Data teknisi tidak ditemukan." });
+        }
+
+        const idTeknisi = teknisiData.id_teknisi;
+
+        const { data, error } = await supabaseAdmin
+            .from("transaksi")
+            .select("id_transaksi, status_servis")
+            .eq("id_teknisi", idTeknisi)
+            .eq("status_servis", "selesai");
+
+        if (error) throw error;
+        res.status(200).json(data);
+    } catch (error) {
+        console.error("Fetch Riwayat Teknisi Error:", error.message);
+        res.status(500).json({ message: error.message });
+    }
+});
+
 // [GET] List Transaksi KHUSUS TEKNISI
 router.get("/untuk-teknisi", async (req, res) => {
     try {
@@ -104,10 +149,10 @@ router.get("/untuk-teknisi", async (req, res) => {
             return res.status(403).json({ message: "Akses ditolak" });
         }
 
-        // 3. Cari id_teknisi berdasarkan id_user yang login
+        // 3. Cari id_teknisi dan id_cabang berdasarkan id_user yang login
         const { data: teknisiData, error: teknisiError } = await supabaseAdmin
             .from("teknisi")
-            .select("id_teknisi")
+            .select("id_teknisi, id_cabang")
             .eq("id_user", user.id)
             .single();
 
@@ -118,13 +163,21 @@ router.get("/untuk-teknisi", async (req, res) => {
         }
 
         const idTeknisi = teknisiData.id_teknisi;
+        const idCabang = teknisiData.id_cabang;
 
-        // 4. Ambil transaksi milik teknisi ini ATAU yang menunggu tanpa teknisi
+        // 4. Ambil transaksi milik teknisi ini ATAU yang menunggu tanpa teknisi (di cabang yang sama)
+        let orCondition = `id_teknisi.eq.${idTeknisi}`;
+        if (idCabang) {
+            orCondition += `,and(status_servis.eq.menunggu,id_teknisi.is.null,id_cabang.eq.${idCabang})`;
+        } else {
+            orCondition += `,and(status_servis.eq.menunggu,id_teknisi.is.null)`;
+        }
+
         const { data, error } = await supabaseAdmin
             .from("transaksi")
             .select(`
                 *,
-                pengguna:id_user (nama, no_telp),
+                pengguna:id_user (nama, no_telp, gambar_profile),
                 cabang:id_cabang (nama_cabang, alamat_lengkap, koordinat_gps),
                 teknisi:id_teknisi (
                     id_teknisi,
@@ -138,9 +191,7 @@ router.get("/untuk-teknisi", async (req, res) => {
                     foto_perangkat
                 )
             `)
-            .or(
-                `id_teknisi.eq.${idTeknisi},and(status_servis.eq.menunggu,id_teknisi.is.null)`
-            )
+            .or(orCondition)
             .not("status_servis", "in", `("selesai","dibatalkan")`)
             .order("created_at", { ascending: false });
 
