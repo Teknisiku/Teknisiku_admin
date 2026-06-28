@@ -42,6 +42,14 @@ Route::middleware('web')->group(function () {
         Route::delete('/{id}', [DeviceController::class, 'destroy']);
     });
 
+    // CATATAN (FIX terkait Node gateway katalogJasa.js / katalogProduk.js):
+    // Route GET '/' di bawah ini diteruskan ke service Node (gateway) yang
+    // sekarang mendukung query param tambahan:
+    //   GET /katalog-jasa?id_cabang={id_cabang}
+    //   GET /katalog-produk?id_cabang={id_cabang}&status_produk=aktif
+    // Tidak perlu ubah definisi route Laravel di bawah ini karena Laravel
+    // (dan gateway Node) otomatis menerima query string tanpa perlu
+    // dideklarasikan di route.
     Route::prefix('katalog-jasa')->group(function () {
 
         Route::get('/', [KatalogJasaController::class, 'index']);
@@ -125,6 +133,16 @@ Route::middleware('web')->group(function () {
         Route::post('/profile', [UserController::class, 'updateProfile']);
     });
 
+    // CATATAN (FIX terkait Flutter teknisi_transaksi_service.dart):
+    // Endpoint khusus "ambil teknisi berdasarkan id_user" BELUM ada di sini.
+    // Saat ini Flutter terpaksa memanggil GET /teknisi/teknisi (index, semua
+    // data) lalu mencari sendiri yang id_user-nya cocok — ini tidak efisien
+    // untuk data besar. Disarankan tambahkan route baru, contoh:
+    //   Route::get('/teknisi/by-user/{id_user}', [TeknisiController::class, 'showByUser']);
+    // lalu update TeknisiController dengan method showByUser() yang query
+    // where('id_user', $id_user)->first(). Setelah endpoint ini tersedia,
+    // update getProfilTeknisiByUser() di teknisi_transaksi_service.dart agar
+    // memanggil endpoint baru ini, bukan index().
     Route::prefix('teknisi')->group(function () {
         Route::post('/apply', [TeknisiController::class, 'apply']); // <--- Tambahkan ini
 

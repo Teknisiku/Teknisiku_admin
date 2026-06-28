@@ -25,17 +25,29 @@ const upload = multer({
 
 // ============================
 // GET ALL
+// FIX: filter berdasarkan id_cabang (query param)
+// agar teknisi hanya melihat katalog jasa milik cabangnya.
+// Jika id_cabang tidak dikirim, tetap fallback ke semua data
+// (berguna untuk halaman admin/owner yang butuh semua cabang).
 // ============================
 router.get("/", async (req, res) => {
 
     try {
 
-        const { data, error } = await supabase
+        const { id_cabang } = req.query;
+
+        let query = supabase
             .from("katalog_jasa")
             .select("*")
             .order("created_at", {
                 ascending: false
             });
+
+        if (id_cabang) {
+            query = query.eq("id_cabang", id_cabang);
+        }
+
+        const { data, error } = await query;
 
         if (error) throw error;
 
