@@ -149,13 +149,29 @@ router.get("/owner/:id", async (req, res) => {
             });
         }
 
+        // Ambil teknisi aktif
+        const { data: teknisiAktif, error: teknisiError } = await supabaseAdmin
+            .from("teknisi")
+            .select("id_cabang")
+            .in("id_cabang", cabangIds)
+            .eq("status_aktif", true);
+
+        const teknisiMap = {};
+        if (!teknisiError && teknisiAktif) {
+            teknisiAktif.forEach(t => {
+                if (!teknisiMap[t.id_cabang]) teknisiMap[t.id_cabang] = 0;
+                teknisiMap[t.id_cabang]++;
+            });
+        }
+
         const result = cabangList.map(c => {
             const ratingData = reviewMap[c.id_cabang];
             const avgRating = ratingData ? (ratingData.total / ratingData.count) : 0;
             return {
                 ...c,
                 rating: avgRating > 0 ? avgRating.toFixed(1) : null,
-                review_count: ratingData ? ratingData.count : 0
+                review_count: ratingData ? ratingData.count : 0,
+                teknisi_aktif_count: teknisiMap[c.id_cabang] || 0
             };
         });
 
@@ -638,21 +654,21 @@ router.get("/:id/detail", async (req, res) => {
         // a. Minimal ada satu teknisi yang aktif
         const hasTeknisiAktif = teknisi.some(t => t.status_aktif === true);
 
-        // b. Minimal ada metode pembayaran Cash
-        const { data: metodeCash, error: cashError } = await supabaseAdmin
+        // b. Minimal ada satu metode pembayaran aktif
+        const { data: metodePembayaran, error: metodeError } = await supabaseAdmin
             .from("metode_pembayaran_toko")
             .select("id_toko")
             .eq("id_toko", cabang.id_toko)
-            .eq("jenis_pembayaran", "Cash")
             .eq("is_aktif", true)
             .limit(1);
-        const hasCash = (!cashError && metodeCash && metodeCash.length > 0);
+        const hasCash = (!metodeError && metodePembayaran && metodePembayaran.length > 0);
 
-        // c. Minimal ada satu jam operasional
+        // c. Minimal ada satu jam operasional (yang tidak libur)
         const { data: jamOp, error: jamError } = await supabaseAdmin
             .from("jam_operasional")
             .select("toko_id")
             .eq("toko_id", cabang.id_toko)
+            .eq("is_libur", false)
             .limit(1);
         const hasJamOperasional = (!jamError && jamOp && jamOp.length > 0);
 
