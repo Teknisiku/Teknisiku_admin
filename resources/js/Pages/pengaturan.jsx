@@ -47,6 +47,7 @@ export default function Pengaturan() {
 
     // Form untuk Password (Sekarang manual state agar sinkron dengan axios)
     const [passwordData, setPasswordData] = useState({
+        old_password: "",
         password: "",
         password_confirmation: "",
     });
@@ -113,6 +114,11 @@ export default function Pengaturan() {
     const submitPassword = async (e) => {
         e.preventDefault();
 
+        if (!passwordData.old_password) {
+            Swal.fire("Gagal", "Password saat ini wajib diisi", "error");
+            return;
+        }
+
         if (!passwordData.password || !passwordData.password_confirmation) {
             Swal.fire(
                 "Gagal",
@@ -137,7 +143,10 @@ export default function Pengaturan() {
         try {
             const response = await axios.post(
                 "http://localhost:3000/api/user/change-password",
-                { password: passwordData.password },
+                { 
+                    old_password: passwordData.old_password,
+                    password: passwordData.password 
+                },
                 {
                     headers: {
                         Authorization: `Bearer ${token}`,
@@ -151,7 +160,7 @@ export default function Pengaturan() {
                     "Password berhasil diperbarui",
                     "success",
                 );
-                setPasswordData({ password: "", password_confirmation: "" });
+                setPasswordData({ old_password: "", password: "", password_confirmation: "" });
             }
         } catch (error) {
             console.error("Change Password Error:", error);
@@ -348,6 +357,13 @@ export default function Pengaturan() {
                                                     : "password"
                                             }
                                             placeholder="••••••••"
+                                            value={passwordData.old_password}
+                                            onChange={(e) =>
+                                                setPasswordData({
+                                                    ...passwordData,
+                                                    old_password: e.target.value,
+                                                })
+                                            }
                                             className="w-full bg-[#020b17] border border-slate-800 rounded-xl px-4 py-3.5 pr-12 text-sm text-white focus:outline-none focus:border-[#ee7711] focus:ring-1 focus:ring-[#ee7711]/20 transition-all"
                                         />
                                         <button

@@ -223,8 +223,13 @@ router.post("/change-password", async (req, res) => {
     console.log(`\n[${requestId}] === CHANGE PASSWORD ===`);
     
     try {
-        const { password } = req.body;
+        const { old_password, password } = req.body;
         const userId = req.user?.id;
+
+        if (!old_password)
+            return res
+                .status(400)
+                .json({ message: "Password saat ini wajib diisi" });
 
         if (!password)
             return res
@@ -243,6 +248,16 @@ router.post("/change-password", async (req, res) => {
         const isGoogleUser = identities.some(i => i.provider === 'google');
         if (isGoogleUser) {
             return res.status(403).json({ message: "Akun Google tidak dapat mengubah password" });
+        }
+
+        // VERIFIKASI PASSWORD LAMA SEBELUM MENGGANTI
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+            email: authUser.user.email,
+            password: old_password
+        });
+        
+        if (signInError) {
+            return res.status(400).json({ message: "Password saat ini salah" });
         }
 
         // Gunakan Admin Client untuk update password berdasarkan User ID
