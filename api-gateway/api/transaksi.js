@@ -52,7 +52,6 @@ router.get("/", async (req, res) => {
         const token = req.headers.authorization?.split(" ")[1];
         if (!token) return res.status(401).json({ message: "Unauthenticated" });
 
-        // 1. Ambil data user dari token
         const {
             data: { user },
             error: authError,
@@ -60,15 +59,12 @@ router.get("/", async (req, res) => {
         if (authError || !user)
             return res.status(401).json({ message: "Token Invalid" });
 
-        // 2. Ambil role user
         const { data: profile } = await supabaseAdmin
             .from("pengguna")
             .select("role")
             .eq("id_user", user.id)
             .single();
 
-        // 3. Bangun Query dengan Join yang lengkap
-        // 3. Bangun Query dengan Join yang lengkap
         const { page, limit } = req.query;
         const isPaginated = !!page;
 
@@ -95,7 +91,6 @@ router.get("/", async (req, res) => {
                 )
             `, { count: "exact" });
 
-        // LOGIKA: Jika bukan Admin, dia hanya boleh lihat transaksinya sendiri
         if (profile.role !== "admin") {
             query = query.eq("id_user", user.id);
         }
@@ -216,20 +211,22 @@ router.get("/riwayat-teknisi", async (req, res) => {
 });
 
 // [GET] List Transaksi KHUSUS TEKNISI
+// Query param: include_all=true → sertakan semua status termasuk selesai & dibatalkan
+// [GET] List Transaksi KHUSUS TEKNISI
 router.get("/untuk-teknisi", async (req, res) => {
     try {
         const token = req.headers.authorization?.split(" ")[1];
-        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+        if (!token)
+            return res.status(401).json({ message: "Unauthenticated" });
 
-        // 1. Verifikasi token
         const {
             data: { user },
             error: authError,
         } = await supabase.auth.getUser(token);
+
         if (authError || !user)
             return res.status(401).json({ message: "Token Invalid" });
 
-        // 2. Cek role
         const { data: profile } = await supabaseAdmin
             .from("pengguna")
             .select("role")
@@ -237,13 +234,14 @@ router.get("/untuk-teknisi", async (req, res) => {
             .single();
 
         if (!profile || (profile.role !== "teknisi" && profile.role !== "admin")) {
-            return res.status(403).json({ message: "Akses ditolak" });
+            return res.status(403).json({
+                message: "Akses ditolak",
+            });
         }
 
-        // 3. Cari id_teknisi dan id_cabang berdasarkan id_user yang login
         const { data: teknisiData, error: teknisiError } = await supabaseAdmin
             .from("teknisi")
-            .select("id_teknisi, id_cabang")
+            .select("id_teknisi,id_cabang")
             .eq("id_user", user.id)
             .single();
 
@@ -256,11 +254,19 @@ router.get("/untuk-teknisi", async (req, res) => {
         const idTeknisi = teknisiData.id_teknisi;
         const idCabang = teknisiData.id_cabang;
 
-        // 4. Ambil transaksi milik teknisi ini ATAU yang menunggu tanpa teknisi (di cabang yang sama)
+        const includeAll = req.query.include_all === "true";
+
         const { page, limit } = req.query;
         const isPaginated = !!page;
 
+        // ===================================================
+        // SELALU tampilkan:
+        // 1. transaksi milik teknisi
+        // 2. transaksi MENUNGGU yang belum punya teknisi
+        // ===================================================
+
         let orCondition = `id_teknisi.eq.${idTeknisi}`;
+
         if (idCabang) {
             orCondition += `,and(status_servis.eq.menunggu,id_teknisi.is.null,id_cabang.eq.${idCabang})`;
         } else {
@@ -269,14 +275,29 @@ router.get("/untuk-teknisi", async (req, res) => {
 
         let query = supabaseAdmin
             .from("transaksi")
-            .select(`
+            .select(
+                `
                 *,
-                pengguna:id_user (nama, no_telp, gambar_profile),
-                cabang:id_cabang (nama_cabang, alamat_lengkap, koordinat_gps),
+                pengguna:id_user (
+                    nama,
+                    no_telp,
+                    gambar_profile
+                ),
+                cabang:id_cabang (
+                    nama_cabang,
+                    alamat_lengkap,
+                    koordinat_gps
+                ),
                 teknisi:id_teknisi (
                     id_teknisi,
-                    pengguna:id_user (nama, gambar_profile),
-                    cabang:id_cabang (nama_cabang, alamat_lengkap)
+                    pengguna:id_user (
+                        nama,
+                        gambar_profile
+                    ),
+                    cabang:id_cabang (
+                        nama_cabang,
+                        alamat_lengkap
+                    )
                 ),
                 perangkat:id_perangkat (
                     nama,
@@ -284,19 +305,34 @@ router.get("/untuk-teknisi", async (req, res) => {
                     model,
                     foto_perangkat
                 )
-            `, { count: "exact" })
-            .or(orCondition)
-            .not("status_servis", "in", `("selesai","dibatalkan")`);
+            `,
+                { count: "exact" }
+            )
+            .or(orCondition);
+
+        // Jika include_all = false
+        // jangan tampilkan riwayat
+        if (!includeAll) {
+            query = query.not(
+                "status_servis",
+                "in",
+                `("selesai","dibatalkan")`
+            );
+        }
 
         if (isPaginated) {
             const pageNum = parseInt(page, 10);
             const limitNum = parseInt(limit || 10, 10);
+
             const from = (pageNum - 1) * limitNum;
             const to = from + limitNum - 1;
+
             query = query.range(from, to);
         }
 
-        query = query.order("created_at", { ascending: false });
+        query = query.order("created_at", {
+            ascending: false,
+        });
 
         const { data, count, error } = await query;
 
@@ -305,27 +341,29 @@ router.get("/untuk-teknisi", async (req, res) => {
         if (isPaginated) {
             const pageNum = parseInt(page, 10);
             const limitNum = parseInt(limit || 10, 10);
+
             const totalPages = Math.ceil(count / limitNum);
 
-            res.status(200).json({
-                data: data,
+            return res.status(200).json({
+                data,
                 pagination: {
                     page: pageNum,
                     limit: limitNum,
                     total_items: count,
                     total_pages: totalPages,
-                    has_next_page: pageNum < totalPages
-                }
+                    has_next_page: pageNum < totalPages,
+                },
             });
-        } else {
-            res.status(200).json(data);
         }
+
+        return res.status(200).json(data);
     } catch (error) {
         console.error("Fetch Transaksi Teknisi Error:", error.message);
-        res.status(500).json({ message: error.message });
+        return res.status(500).json({
+            message: error.message,
+        });
     }
 });
-
 
 // [GET] Detail Transaksi Spesifik
 router.get("/:id", async (req, res) => {
@@ -374,7 +412,6 @@ router.get("/:id", async (req, res) => {
             return res.status(403).json({ message: "Akses ditolak" });
         }
 
-        // AMBIL PENGATURAN ANTRIAN TOKO
         const idToko = data.cabang?.id_toko;
         if (idToko) {
             const { data: antrianSettings } = await supabaseAdmin
@@ -398,7 +435,6 @@ router.get("/:id", async (req, res) => {
     }
 });
 
-// [POST] Buat Transaksi Baru (Booking)
 // [POST] Buat Transaksi Baru
 router.post("/", async (req, res) => {
     try {
@@ -418,7 +454,6 @@ router.post("/", async (req, res) => {
             deskripsi_konsultasi,
         } = req.body;
 
-        // 1. Validasi Kriteria Aktif Cabang
         const { data: teknisiList } = await supabaseAdmin.from("teknisi").select("id_teknisi").eq("id_cabang", id_cabang).eq("status_aktif", true).limit(1);
         const hasTeknisiAktif = teknisiList && teknisiList.length > 0;
 
@@ -439,7 +474,6 @@ router.post("/", async (req, res) => {
             return res.status(400).json({ message: "Perangkat sedang dalam proses servis lain atau tidak tersedia." });
         }
 
-        // 1. Ambil id_toko dari cabang untuk menentukan harga antrian
         let initialTotal = total_bayar || 0;
         if (cabangInfo?.id_toko) {
             const { data: settings } = await supabaseAdmin
@@ -456,7 +490,6 @@ router.post("/", async (req, res) => {
             }
         }
 
-        // 2. Insert ke tabel transaksi
         const { data: newTransaksi, error: insertError } = await supabaseAdmin
             .from("transaksi")
             .insert([
@@ -464,9 +497,9 @@ router.post("/", async (req, res) => {
                     id_user: user.id,
                     id_perangkat,
                     id_cabang,
-                    id_teknisi: id_teknisi || null, // Allow null for technician assignment
+                    id_teknisi: id_teknisi || null,
                     tipe_antrian,
-                    status_servis: "menunggu", // Status awal transaksi
+                    status_servis: "menunggu",
                     total_bayar: initialTotal,
                     metode_bayar: metode_bayar || null,
                     kode_qr: `QR-${Date.now()}`,
@@ -478,7 +511,6 @@ router.post("/", async (req, res) => {
 
         if (insertError) throw insertError;
 
-        // 2. SINKRONISASI: Update status di tabel perangkat menjadi 'menunggu'
         await supabaseAdmin
             .from("perangkat")
             .update({ status: "menunggu" })
@@ -496,7 +528,7 @@ router.post("/", async (req, res) => {
 // [PATCH] Update Transaksi (Dengan Sinkronisasi Status Perangkat)
 router.patch("/:id", async (req, res) => {
     try {
-        const { id } = req.params; // id_transaksi
+        const { id } = req.params;
         const token = req.headers.authorization?.split(" ")[1];
         if (!token) return res.status(401).json({ message: "Unauthenticated" });
 
@@ -505,7 +537,6 @@ router.patch("/:id", async (req, res) => {
         
         const { data: profile } = await supabaseAdmin.from("pengguna").select("role").eq("id_user", user.id).single();
 
-        // 0. Ambil data lama sebelum update (untuk cek transisi status atau id_toko jika diperlukan)
         const { data: oldData } = await supabaseAdmin
             .from("transaksi")
             .select("id_user, status_servis, cabang:id_cabang (id_toko), teknisi:id_teknisi(id_user)")
@@ -527,7 +558,6 @@ router.patch("/:id", async (req, res) => {
             if (!isTechOrAdmin) return res.status(403).json({ message: "Hanya teknisi/admin yang dapat mengubah status servis atau total bayar" });
         }
 
-        // List field yang BOLEH diubah sesuai permintaanmu
         const allowedFields = [
             "tipe_antrian",
             "status_servis",
@@ -541,7 +571,6 @@ router.patch("/:id", async (req, res) => {
             "id_teknisi",
         ];
 
-        // Filter body: Hanya ambil data yang ada di allowedFields
         const updateData = {};
         allowedFields.forEach((field) => {
             if (req.body[field] !== undefined) {
@@ -555,7 +584,6 @@ router.patch("/:id", async (req, res) => {
             });
         }
 
-        // 1. Eksekusi update pada tabel Transaksi
         const { data, error } = await supabaseAdmin
             .from("transaksi")
             .update(updateData)
@@ -570,8 +598,6 @@ router.patch("/:id", async (req, res) => {
                 .json({ message: "Transaksi tidak ditemukan" });
         }
 
-        // LOGIKA PENOLAKAN / PEMBATALAN: 
-        // Jika user membatalkan ATAU menolak perubahan biaya (status kembali ke dikerjakan dari verifikasi_perubahan)
         let needRecalculate = false;
         if (updateData.tipe_antrian && updateData.tipe_antrian !== data.tipe_antrian) {
             needRecalculate = true;
@@ -581,12 +607,10 @@ router.patch("/:id", async (req, res) => {
             updateData.status_servis === 'dibatalkan' || 
             (updateData.status_servis === 'dikerjakan' && oldData?.status_servis === 'verifikasi_perubahan')
         ) {
-            // Hapus semua penawaran yang belum diverifikasi
             await supabaseAdmin.from("layanan_servis").delete().eq("id_transaksi", id).eq("is_verify", false);
             await supabaseAdmin.from("detail_transaksi").delete().eq("id_transaksi", id).eq("is_verify", false);
             needRecalculate = true;
             
-            // KASUS PENGGUNA MENOLAK PERUBAHAN
             if (updateData.status_servis === 'dikerjakan' && oldData?.status_servis === 'verifikasi_perubahan') {
                 const teknisiUserId = oldData?.teknisi?.id_user;
                 if (teknisiUserId) {
@@ -601,7 +625,6 @@ router.patch("/:id", async (req, res) => {
             }
         }
 
-        // 2. REKALKULASI: Jika tipe_antrian diubah atau penawaran ditolak, hitung ulang total_bayar
         if (needRecalculate) {
             const { data: jasaList } = await supabaseAdmin
                 .from("layanan_servis")
@@ -654,7 +677,6 @@ router.patch("/:id", async (req, res) => {
             }
         }
 
-        // 3. SINKRONISASI: Jika status_servis ikut diupdate, update juga tabel Perangkat
         if (updateData.status_servis) {
             let deviceStatus = "normal";
             switch (updateData.status_servis) {
@@ -690,7 +712,6 @@ router.patch("/:id", async (req, res) => {
                     "Gagal sinkron status perangkat:",
                     deviceError.message,
                 );
-                // Propagate device update failure in response so client can react
                 return res.status(500).json({
                     message: "Transaksi diperbarui tetapi gagal sinkron status perangkat",
                     error: deviceError.message,
@@ -712,7 +733,7 @@ router.patch("/:id", async (req, res) => {
 // [DELETE] Hapus Transaksi & Reset Status Perangkat
 router.delete("/:id", async (req, res) => {
     try {
-        const { id } = req.params; // id_transaksi
+        const { id } = req.params;
         const token = req.headers.authorization?.split(" ")[1];
         if (!token) return res.status(401).json({ message: "Unauthenticated" });
 
@@ -721,7 +742,6 @@ router.delete("/:id", async (req, res) => {
         
         const { data: profile } = await supabaseAdmin.from("pengguna").select("role").eq("id_user", user.id).single();
 
-        // 1. Ambil id_perangkat terkait sebelum transaksi dihapus
         const { data: trx, error: findError } = await supabaseAdmin
             .from("transaksi")
             .select("id_perangkat, id_user")
@@ -738,7 +758,6 @@ router.delete("/:id", async (req, res) => {
             return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik transaksi ini" });
         }
 
-        // 2. Hapus Transaksi
         const { error: deleteError } = await supabaseAdmin
             .from("transaksi")
             .delete()
@@ -746,8 +765,6 @@ router.delete("/:id", async (req, res) => {
 
         if (deleteError) throw deleteError;
 
-        // 3. Update status perangkat kembali ke 'normal'
-        // (Asumsi: Jika transaksi dihapus/dibatalkan, perangkat dianggap tidak lagi diservis)
         await supabaseAdmin
             .from("perangkat")
             .update({ status: "normal" })
@@ -781,20 +798,6 @@ router.patch("/:id/review", async (req, res) => {
         if (findError || !existing) {
             return res.status(404).json({ message: "Transaksi tidak ditemukan" });
         }
-
-        // Bypass batas 3 hari sementara waktu (sampai ada kolom review_created_at di database)
-        /*
-        if (existing.skor_review != null) {
-            const reviewTime = new Date(existing.updated_at || existing.created_at);
-            const now = new Date();
-            const diffDays = (now - reviewTime) / (1000 * 60 * 60 * 24);
-            if (diffDays > 3) {
-                return res.status(403).json({
-                    message: "Batas waktu edit review telah berakhir (3 hari)",
-                });
-            }
-        }
-        */
 
         const updateData = {};
         if (skor_review !== undefined) updateData.skor_review = skor_review;
