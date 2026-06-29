@@ -48,8 +48,8 @@ class CabangController extends Controller
             'nama_cabang'    => 'required|string',
             'no_telp_cabang' => 'required|string',
             'alamat_lengkap' => 'required|string',
-            'koordinat_gps'  => 'required|string',
-            'gambar'         => 'required|image|mimes:jpg,jpeg,png|max:2048',
+            'koordinat_gps'  => 'nullable|string',
+            'gambar'         => 'required|image|mimes:jpg,jpeg,png|max:10240',
         ]);
 
         $token = session('access_token');

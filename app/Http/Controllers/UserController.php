@@ -279,7 +279,7 @@ class UserController extends Controller
         $request->validate([
             'nama'           => 'required|string|max:255',
             'no_telp'        => 'nullable|string|max:20', 
-            'gambar_profile' => 'nullable|file|image|mimes:jpeg,png,jpg|max:2048',
+            'gambar_profile' => 'nullable|file|image|mimes:jpeg,png,jpg|max:10240',
         ]);
 
         $token = session('access_token') ?? $request->bearerToken();

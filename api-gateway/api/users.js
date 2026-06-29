@@ -9,7 +9,7 @@ require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
 
 const upload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 2 * 1024 * 1024 }, // Batasi maksimal 2MB
+    limits: { fileSize: 10 * 1024 * 1024 }, // Batasi maksimal 10MB
 });
 
 const supabase = createClient(

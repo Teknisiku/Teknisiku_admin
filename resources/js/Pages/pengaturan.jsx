@@ -247,6 +247,11 @@ export default function Pengaturan() {
                                     <p className="text-[10px] text-slate-500 font-bold uppercase mt-4 tracking-widest">
                                         Ubah Foto Profil
                                     </p>
+                                    {profileErrors.gambar_profile && (
+                                        <p className="text-red-500 text-[10px] mt-2 bg-red-500/10 px-3 py-1 rounded">
+                                            {profileErrors.gambar_profile}
+                                        </p>
+                                    )}
                                 </div>
 
                                 {/* Nama Input */}
