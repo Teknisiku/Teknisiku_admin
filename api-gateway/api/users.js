@@ -409,7 +409,8 @@ router.get("/all", async (req, res) => {
                 ),
                 managed_cabang:cabang!id_owner (
                     id_cabang,
-                    nama_cabang
+                    nama_cabang,
+                    status_approval
                 )
             `);
 
