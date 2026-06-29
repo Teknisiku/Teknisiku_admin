@@ -44,7 +44,87 @@ const uploadToSupabase = async (file, folderPath) => {
     return publicUrl;
 };
 
+// Helper: Autentikasi User
+const getAuthUser = async (req) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader) return { error: "Unauthenticated: No token provided" };
+
+    const token = authHeader.split(" ")[1];
+    if (!token) return { error: "Unauthenticated: Token missing" };
+
+    const {
+        data: { user },
+        error,
+    } = await supabase.auth.getUser(token);
+
+    if (error || !user) return { error: "Token Invalid atau Expired" };
+    return { user };
+};
+
 // --- ROUTES API TOKO ---
+
+// 0. GET PUBLIC STATS
+router.get("/public-stats", async (req, res) => {
+    try {
+        // 1. Total Mitra Toko
+        const { count: countToko } = await supabase
+            .from("toko")
+            .select("*", { count: "exact", head: true });
+
+        // 2. Total Cabang Tersebar
+        const { count: countCabang } = await supabase
+            .from("cabang")
+            .select("*", { count: "exact", head: true })
+            .eq("status_approval", "aktif")
+            .eq("status_toko", true);
+
+        // 3. Layanan Tersedia (produk + jasa dari cabang utama tiap toko)
+        const { data: allCabang } = await supabase
+            .from("cabang")
+            .select("id_cabang, id_toko, created_at")
+            .eq("status_approval", "aktif")
+            .eq("status_toko", true)
+            .order("created_at", { ascending: true });
+
+        let totalLayanan = 0;
+        
+        if (allCabang && allCabang.length > 0) {
+            // Filter cabang utama (id_toko unik, karena sudah diorder dari yang paling lama = dibuat pertama)
+            const cabangUtamaMap = new Map();
+            allCabang.forEach(c => {
+                if (!cabangUtamaMap.has(c.id_toko)) {
+                    cabangUtamaMap.set(c.id_toko, c.id_cabang);
+                }
+            });
+            
+            const cabangUtamaIds = Array.from(cabangUtamaMap.values());
+            
+            if (cabangUtamaIds.length > 0) {
+                // Hitung total produk di cabang-cabang utama
+                const { count: countProduk } = await supabase
+                    .from("katalog_produk")
+                    .select("*", { count: "exact", head: true })
+                    .in("id_cabang", cabangUtamaIds);
+                    
+                // Hitung total jasa di cabang-cabang utama
+                const { count: countJasa } = await supabase
+                    .from("katalog_jasa")
+                    .select("*", { count: "exact", head: true })
+                    .in("id_cabang", cabangUtamaIds);
+                    
+                totalLayanan = (countProduk || 0) + (countJasa || 0);
+            }
+        }
+
+        res.status(200).json({
+            toko: countToko || 0,
+            cabang: countCabang || 0,
+            layanan: totalLayanan
+        });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
 
 // 1. GET ALL TOKO
 router.get("/", async (req, res) => {
@@ -57,9 +137,44 @@ router.get("/", async (req, res) => {
     }
 });
 
+// GET TOKO BY USER ID (Owner)
+router.get("/user/:userId", async (req, res) => {
+    try {
+        const { userId } = req.params;
+        
+        // Cari cabang yang dimiliki user ini
+        const { data: cabang, error: cabangError } = await supabase
+            .from("cabang")
+            .select("id_toko")
+            .eq("id_owner", userId)
+            .limit(1)
+            .single();
+            
+        if (cabangError && cabangError.code !== 'PGRST116') throw cabangError;
+        if (!cabang) {
+            return res.status(404).json({ message: "Toko tidak ditemukan untuk user ini" });
+        }
+        
+        // Ambil data toko
+        const { data: toko, error: tokoError } = await supabase
+            .from("toko")
+            .select("*")
+            .eq("id_toko", cabang.id_toko)
+            .single();
+            
+        if (tokoError) throw tokoError;
+        res.status(200).json(toko);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
 // 2. CREATE TOKO (POST)
 router.post("/", uploadTokoFiles, async (req, res) => {
     try {
+        const { error: authError, user } = await getAuthUser(req);
+        if (authError) return res.status(401).json({ message: authError });
+
         const { nama_toko, deskripsi } = req.body;
         let insertData = { nama_toko, deskripsi };
 
@@ -83,7 +198,24 @@ router.post("/", uploadTokoFiles, async (req, res) => {
 // 3. UPDATE TOKO (Gunakan POST agar file terbaca sempurna)
 router.post("/:id", uploadTokoFiles, async (req, res) => {
     try {
+        const { error: authError, user } = await getAuthUser(req);
+        if (authError) return res.status(401).json({ message: authError });
+
         const { id } = req.params;
+
+        // Check ownership
+        const { data: cabang, error: cabangError } = await supabase
+            .from("cabang")
+            .select("id_cabang")
+            .eq("id_toko", id)
+            .eq("id_owner", user.id)
+            .limit(1)
+            .single();
+            
+        if (cabangError || !cabang) {
+            return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik toko ini" });
+        }
+
         const { nama_toko, deskripsi } = req.body;
 
         let updateData = {};
@@ -121,7 +253,25 @@ router.post("/:id", uploadTokoFiles, async (req, res) => {
 // 4. DELETE TOKO
 router.delete("/:id", async (req, res) => {
     try {
-        const { error } = await supabase.from("toko").delete().eq("id_toko", req.params.id);
+        const { error: authError, user } = await getAuthUser(req);
+        if (authError) return res.status(401).json({ message: authError });
+
+        const { id } = req.params;
+
+        // Check ownership
+        const { data: cabang, error: cabangError } = await supabase
+            .from("cabang")
+            .select("id_cabang")
+            .eq("id_toko", id)
+            .eq("id_owner", user.id)
+            .limit(1)
+            .single();
+            
+        if (cabangError || !cabang) {
+            return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik toko ini" });
+        }
+
+        const { error } = await supabase.from("toko").delete().eq("id_toko", id);
         if (error) throw error;
         res.status(200).json({ message: "Toko berhasil dihapus" });
     } catch (error) {
@@ -368,7 +518,24 @@ router.get("/antrian-settings/:id_toko", async (req, res) => {
 // 6. SAVE/UPDATE ANTRIAN SETTINGS (POST)
 router.post("/antrian-settings/:id_toko", async (req, res) => {
     try {
+        const { error: authError, user } = await getAuthUser(req);
+        if (authError) return res.status(401).json({ message: authError });
+
         const { id_toko } = req.params;
+
+        // Check ownership
+        const { data: cabang, error: cabangError } = await supabase
+            .from("cabang")
+            .select("id_cabang")
+            .eq("id_toko", id_toko)
+            .eq("id_owner", user.id)
+            .limit(1)
+            .single();
+            
+        if (cabangError || !cabang) {
+            return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik toko ini" });
+        }
+
         const {
             harga_regular,
             keterangan_regular,

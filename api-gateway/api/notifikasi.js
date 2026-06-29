@@ -196,19 +196,50 @@ router.post("/kirim", async (req, res) => {
 router.get("/user/:id_user", async (req, res) => {
     try {
         const { id_user } = req.params;
+        const { page, limit } = req.query;
+        const isPaginated = !!page;
 
-        const { data, error } = await supabase
+        let query = supabase
             .from("notifikasi")
-            .select("*")
-            .eq("id_user", id_user)
-            .order("created_at", { ascending: false });
+            .select("*", { count: "exact" })
+            .eq("id_user", id_user);
+
+        if (isPaginated) {
+            const pageNum = parseInt(page, 10);
+            const limitNum = parseInt(limit || 10, 10);
+            const from = (pageNum - 1) * limitNum;
+            const to = from + limitNum - 1;
+            query = query.range(from, to);
+        }
+
+        query = query.order("created_at", { ascending: false });
+
+        const { data, count, error } = await query;
 
         if (error) throw error;
 
-        res.status(200).json({
-            message: `Berhasil mengambil semua notifikasi untuk user: ${id_user}`,
-            data: data
-        });
+        if (isPaginated) {
+            const pageNum = parseInt(page, 10);
+            const limitNum = parseInt(limit || 10, 10);
+            const totalPages = Math.ceil(count / limitNum);
+
+            res.status(200).json({
+                message: `Berhasil mengambil notifikasi untuk user: ${id_user}`,
+                data: data,
+                pagination: {
+                    page: pageNum,
+                    limit: limitNum,
+                    total_items: count,
+                    total_pages: totalPages,
+                    has_next_page: pageNum < totalPages
+                }
+            });
+        } else {
+            res.status(200).json({
+                message: `Berhasil mengambil semua notifikasi untuk user: ${id_user}`,
+                data: data
+            });
+        }
     } catch (error) {
         res.status(500).json({ message: error.message });
     }

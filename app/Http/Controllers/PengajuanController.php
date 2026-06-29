@@ -226,7 +226,8 @@ class PengajuanController extends Controller
         $response = Http::withToken($token)
             ->asMultipart()
             ->post("$baseUrl/cabang/update/$id", [
-                'status_approval' => $apiStatus
+                'status_approval' => $apiStatus,
+                'status_toko' => 'false'
             ]);
 
         if ($response->successful()) {
@@ -235,6 +236,15 @@ class PengajuanController extends Controller
             if ($idOwner) {
                 Http::withToken($token)->post("$baseUrl/user/update-role/$idOwner", [
                     'role' => 'owner'
+                ]);
+
+                // 4. Kirim notifikasi ke pengguna
+                Http::withToken($token)->post("$baseUrl/notifikasi/kirim", [
+                    'id_user' => $idOwner,
+                    'title' => 'Pengajuan Cabang Disetujui',
+                    'body' => 'Selamat! Pengajuan kemitraan cabang Anda telah disetujui.',
+                    'type' => 'pengajuan_cabang_approved',
+                    'relation_id' => $id
                 ]);
             }
 
@@ -286,21 +296,31 @@ class PengajuanController extends Controller
         $baseUrl = 'http://localhost:3000/api';
         $apiStatus = 'banned';
 
+        // 1. Ambil detail cabang dulu untuk mendapatkan id_owner
+        $cabangResponse = Http::withToken($token)->get("$baseUrl/cabang/$id");
+        $cabangData = $cabangResponse->json();
+
+        // 2. Update status cabang menjadi banned
         $response = Http::withToken($token)
             ->asMultipart()
             ->post("$baseUrl/cabang/update/$id", [
                 'status_approval' => $apiStatus
             ]);
 
-        // dd([
-        //     'target_id' => $id,
-        //     'new_status' => $apiStatus,
-        //     'api_response' => $response->json(),
-        //     'status_code' => $response->status()
-        // ]);
-
         if ($response->successful()) {
-            return redirect()->route('admin.pengajuan')->with('success', 'Cabang berhasil di-ban.');
+            // 3. Kirim notifikasi penolakan ke pengguna
+            $idOwner = $cabangData['id_owner'] ?? null;
+            if ($idOwner) {
+                Http::withToken($token)->post("$baseUrl/notifikasi/kirim", [
+                    'id_user' => $idOwner,
+                    'title' => 'Pengajuan Cabang Ditolak',
+                    'body' => 'Maaf, pengajuan kemitraan cabang Anda belum dapat disetujui saat ini.',
+                    'type' => 'pengajuan_cabang_rejected',
+                    'relation_id' => $id
+                ]);
+            }
+
+            return redirect()->route('admin.pengajuan')->with('success', 'Cabang berhasil di-ban / ditolak.');
         }
 
         return back()->with('error', 'Gagal mem-ban cabang.');

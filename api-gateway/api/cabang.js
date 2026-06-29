@@ -41,19 +41,78 @@ const getAuthUser = async (req) => {
     return { user };
 };
 
-// 1. [GET] List Cabang Aktif dengan Rating Asli
-router.get("/", async (req, res) => {
+// 0. [GET] List Cabang Aktif untuk Public (tanpa Auth)
+router.get("/public-list", async (req, res) => {
     try {
-        const { error: authError } = await getAuthUser(req);
-        if (authError) return res.status(401).json({ message: authError });
-
-        // Ambil cabang yang aktif & disetujui, join dengan toko
         const { data: cabangList, error } = await supabaseAdmin
             .from("cabang")
             .select("*, toko:id_toko(nama_toko, logo_toko, deskripsi)")
             .eq("status_approval", "aktif")
             .eq("status_toko", true)
             .order("created_at", { ascending: false });
+
+        if (error) throw error;
+
+        if (!cabangList || cabangList.length === 0) {
+            return res.status(200).json([]);
+        }
+
+        const cabangIds = cabangList.map(c => c.id_cabang);
+        const { data: reviews, error: reviewError } = await supabaseAdmin
+            .from("transaksi")
+            .select("id_cabang, skor_review")
+            .in("id_cabang", cabangIds)
+            .not("skor_review", "is", null);
+
+        const reviewMap = {};
+        if (!reviewError && reviews) {
+            reviews.forEach(r => {
+                if (!reviewMap[r.id_cabang]) reviewMap[r.id_cabang] = { total: 0, count: 0 };
+                reviewMap[r.id_cabang].total += r.skor_review;
+                reviewMap[r.id_cabang].count++;
+            });
+        }
+
+        const result = cabangList.map(c => {
+            const tokoInfo = c.toko || {};
+            const ratingData = reviewMap[c.id_cabang];
+            const avgRating = ratingData ? (ratingData.total / ratingData.count) : 0;
+            return {
+                id_cabang: c.id_cabang,
+                nama_cabang: c.nama_cabang,
+                alamat_lengkap: c.alamat_lengkap,
+                gambar: c.gambar,
+                status_toko: c.status_toko,
+                nama_toko: tokoInfo.nama_toko || null,
+                logo_toko: tokoInfo.logo_toko || null,
+                rating: avgRating > 0 ? avgRating.toFixed(1) : null,
+                total_ulasan: ratingData ? ratingData.count : 0,
+            };
+        });
+
+        res.status(200).json(result);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// 1. [GET] List Cabang Aktif dengan Rating Asli
+router.get("/", async (req, res) => {
+    try {
+        const { error: authError } = await getAuthUser(req);
+        if (authError) return res.status(401).json({ message: authError });
+
+        const { all } = req.query;
+        let query = supabaseAdmin
+            .from("cabang")
+            .select("*, toko:id_toko(nama_toko, logo_toko, deskripsi)")
+            .order("created_at", { ascending: false });
+
+        if (all !== "true") {
+            query = query.eq("status_approval", "aktif").eq("status_toko", true);
+        }
+
+        const { data: cabangList, error } = await query;
 
         if (error) throw error;
 
@@ -145,13 +204,29 @@ router.get("/owner/:id", async (req, res) => {
             });
         }
 
+        // Ambil teknisi aktif
+        const { data: teknisiAktif, error: teknisiError } = await supabaseAdmin
+            .from("teknisi")
+            .select("id_cabang")
+            .in("id_cabang", cabangIds)
+            .eq("status_aktif", true);
+
+        const teknisiMap = {};
+        if (!teknisiError && teknisiAktif) {
+            teknisiAktif.forEach(t => {
+                if (!teknisiMap[t.id_cabang]) teknisiMap[t.id_cabang] = 0;
+                teknisiMap[t.id_cabang]++;
+            });
+        }
+
         const result = cabangList.map(c => {
             const ratingData = reviewMap[c.id_cabang];
             const avgRating = ratingData ? (ratingData.total / ratingData.count) : 0;
             return {
                 ...c,
                 rating: avgRating > 0 ? avgRating.toFixed(1) : null,
-                review_count: ratingData ? ratingData.count : 0
+                review_count: ratingData ? ratingData.count : 0,
+                teknisi_aktif_count: teknisiMap[c.id_cabang] || 0
             };
         });
 
@@ -336,8 +411,19 @@ router.get("/brand-summary", async (req, res) => {
 router.post("/update/:id", upload.single("gambar"), async (req, res) => {
     try {
         const { id } = req.params;
-        const { error: authError } = await getAuthUser(req);
+        const { error: authError, user } = await getAuthUser(req);
         if (authError) return res.status(401).json({ message: authError });
+
+        // Verifikasi kepemilikan
+        const { data: currentCabang, error: fetchError } = await supabaseAdmin
+            .from("cabang")
+            .select("id_owner")
+            .eq("id_cabang", id)
+            .single();
+            
+        if (fetchError || !currentCabang || currentCabang.id_owner !== user.id) {
+            return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik cabang ini" });
+        }
 
         const allowedFields = [
             "nama_cabang",
@@ -477,8 +563,19 @@ router.post("/update/:id", upload.single("gambar"), async (req, res) => {
 router.delete("/:id", async (req, res) => {
     try {
         const { id } = req.params;
-        const { error: authError } = await getAuthUser(req);
+        const { error: authError, user } = await getAuthUser(req);
         if (authError) return res.status(401).json({ message: authError });
+
+        // Verifikasi kepemilikan
+        const { data: currentCabang, error: fetchError } = await supabaseAdmin
+            .from("cabang")
+            .select("id_owner")
+            .eq("id_cabang", id)
+            .single();
+            
+        if (fetchError || !currentCabang || currentCabang.id_owner !== user.id) {
+            return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik cabang ini" });
+        }
 
         const { error } = await supabaseAdmin
             .from("cabang")
@@ -630,7 +727,52 @@ router.get("/:id/detail", async (req, res) => {
         const rataRataSkor = jumlahReview > 0 ? (totalSkor / jumlahReview).toFixed(1) : 0;
         const persenPuas = jumlahReview > 0 ? ((jumlahPuas / jumlahReview) * 100).toFixed(0) : 0;
 
-        // 5. Gabungkan dan kirim response
+        // 5. Kriteria Aktif (Validasi Syarat Buka Toko)
+        // a. Minimal ada satu teknisi yang aktif
+        const hasTeknisiAktif = teknisi.some(t => t.status_aktif === true);
+
+        // b. Minimal ada satu metode pembayaran aktif
+        const { data: metodePembayaran, error: metodeError } = await supabaseAdmin
+            .from("metode_pembayaran_toko")
+            .select("id_toko")
+            .eq("id_toko", cabang.id_toko)
+            .eq("is_aktif", true)
+            .limit(1);
+        const hasCash = (!metodeError && metodePembayaran && metodePembayaran.length > 0);
+
+        // c. Minimal ada satu jam operasional (yang tidak libur)
+        const { data: jamOp, error: jamError } = await supabaseAdmin
+            .from("jam_operasional")
+            .select("toko_id")
+            .eq("toko_id", cabang.id_toko)
+            .eq("is_libur", false)
+            .limit(1);
+        const hasJamOperasional = (!jamError && jamOp && jamOp.length > 0);
+
+        // d. Minimal ada satu produk dan jasa
+        const { data: produk, error: produkError } = await supabaseAdmin
+            .from("katalog_produk")
+            .select("id_cabang")
+            .eq("id_cabang", id)
+            .limit(1);
+        const hasProduk = (!produkError && produk && produk.length > 0);
+
+        const { data: jasa, error: jasaError } = await supabaseAdmin
+            .from("katalog_jasa")
+            .select("id_cabang")
+            .eq("id_cabang", id)
+            .limit(1);
+        const hasJasa = (!jasaError && jasa && jasa.length > 0);
+
+        const kriteria_aktif = {
+            has_teknisi: hasTeknisiAktif,
+            has_cash: hasCash,
+            has_jam_operasional: hasJamOperasional,
+            has_produk: hasProduk,
+            has_jasa: hasJasa
+        };
+
+        // 6. Gabungkan dan kirim response
         const tokoInfo = cabang.toko || {};
         const namaToko = tokoInfo.nama_toko || null;
         const logo_toko = tokoInfo.logo_toko || null;
@@ -649,7 +791,8 @@ router.get("/:id/detail", async (req, res) => {
             persen_puas: Number(persenPuas),
             total_teknisi: teknisi.length,
             teknisi: teknisi,
-            reviews: reviews
+            reviews: reviews,
+            kriteria_aktif: kriteria_aktif
         });
 
     } catch (error) {

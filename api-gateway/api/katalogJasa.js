@@ -33,25 +33,49 @@ const upload = multer({
 router.get("/", async (req, res) => {
 
     try {
-
-        const { id_cabang } = req.query;
+        const { id_cabang, page, limit } = req.query;
+        const isPaginated = !!page;
 
         let query = supabase
             .from("katalog_jasa")
-            .select("*")
-            .order("created_at", {
-                ascending: false
-            });
+            .select("*", { count: "exact" });
 
         if (id_cabang) {
             query = query.eq("id_cabang", id_cabang);
         }
 
-        const { data, error } = await query;
+        if (isPaginated) {
+            const pageNum = parseInt(page, 10);
+            const limitNum = parseInt(limit || 10, 10);
+            const from = (pageNum - 1) * limitNum;
+            const to = from + limitNum - 1;
+            query = query.range(from, to);
+        }
+
+        query = query.order("created_at", { ascending: false });
+
+        const { data, count, error } = await query;
 
         if (error) throw error;
 
-        res.status(200).json(data);
+        if (isPaginated) {
+            const pageNum = parseInt(page, 10);
+            const limitNum = parseInt(limit || 10, 10);
+            const totalPages = Math.ceil(count / limitNum);
+
+            res.status(200).json({
+                data: data,
+                pagination: {
+                    page: pageNum,
+                    limit: limitNum,
+                    total_items: count,
+                    total_pages: totalPages,
+                    has_next_page: pageNum < totalPages
+                }
+            });
+        } else {
+            res.status(200).json(data);
+        }
 
     } catch (err) {
 
