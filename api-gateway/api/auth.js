@@ -23,7 +23,12 @@ console.log("-----------------");
 
 const supabase = createClient(
     process.env.SUPABASE_URL,
-    process.env.SUPABASE_SERVICE_ROLE_KEY, // Pakai ini, jangan ANON_KEY
+    process.env.SUPABASE_ANON_KEY,
+);
+
+const supabaseAdmin = createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
 );
 
 // --- Login Endpoint ---
@@ -41,7 +46,7 @@ router.post("/login", async (req, res) => {
 
     // 3. Ambil detail tambahan dari tabel pengguna
     // Gunakan Service Role Key agar tidak terhalang RLS (seperti saran sebelumnya)
-    const { data: profile, error: profileError } = await supabase
+    const { data: profile, error: profileError } = await supabaseAdmin
         .from("pengguna")
         .select("*")
         .eq("id_user", data.user.id)
@@ -71,7 +76,7 @@ router.get("/admin/pengguna", async (req, res) => {
         if (authError || !user) throw new Error("Token tidak valid");
 
         // 2. Verifikasi Role Admin di database
-        const { data: adminCheck } = await supabase
+        const { data: adminCheck } = await supabaseAdmin
             .from("pengguna")
             .select("role")
             .eq("id_user", user.id)
@@ -84,7 +89,7 @@ router.get("/admin/pengguna", async (req, res) => {
         }
 
         // 3. Ambil data (Akan berhasil jika Policy RLS Admin sudah dibuat)
-        const { data: semuaPengguna, error } = await supabase
+        const { data: semuaPengguna, error } = await supabaseAdmin
             .from("pengguna")
             .select("*");
 
@@ -117,7 +122,7 @@ router.post("/profile/upload", upload.single("image"), async (req, res) => {
         const filePath = `gambar/pengguna_gambar_profile/${fileName}`;
 
         // 1. Upload ke Storage
-        const { error: uploadError } = await supabase.storage
+        const { error: uploadError } = await supabaseAdmin.storage
             .from("teknisiku_storage")
             .upload(filePath, req.file.buffer, {
                 contentType: req.file.mimetype,
@@ -128,11 +133,11 @@ router.post("/profile/upload", upload.single("image"), async (req, res) => {
 
         const {
             data: { publicUrl },
-        } = supabase.storage.from("teknisiku_storage").getPublicUrl(filePath);
+        } = supabaseAdmin.storage.from("teknisiku_storage").getPublicUrl(filePath);
 
         // 2. Gunakan UPSERT agar jika data tidak ditemukan, dia akan membuat baris baru
         // Ini memastikan kolom gambar_profile tidak akan kosong lagi
-        const { data: updateResult, error: updateError } = await supabase
+        const { data: updateResult, error: updateError } = await supabaseAdmin
             .from("pengguna")
             .upsert(
                 {

@@ -41,6 +41,61 @@ const getAuthUser = async (req) => {
     return { user };
 };
 
+// 0. [GET] List Cabang Aktif untuk Public (tanpa Auth)
+router.get("/public-list", async (req, res) => {
+    try {
+        const { data: cabangList, error } = await supabaseAdmin
+            .from("cabang")
+            .select("*, toko:id_toko(nama_toko, logo_toko, deskripsi)")
+            .eq("status_approval", "aktif")
+            .eq("status_toko", true)
+            .order("created_at", { ascending: false });
+
+        if (error) throw error;
+
+        if (!cabangList || cabangList.length === 0) {
+            return res.status(200).json([]);
+        }
+
+        const cabangIds = cabangList.map(c => c.id_cabang);
+        const { data: reviews, error: reviewError } = await supabaseAdmin
+            .from("transaksi")
+            .select("id_cabang, skor_review")
+            .in("id_cabang", cabangIds)
+            .not("skor_review", "is", null);
+
+        const reviewMap = {};
+        if (!reviewError && reviews) {
+            reviews.forEach(r => {
+                if (!reviewMap[r.id_cabang]) reviewMap[r.id_cabang] = { total: 0, count: 0 };
+                reviewMap[r.id_cabang].total += r.skor_review;
+                reviewMap[r.id_cabang].count++;
+            });
+        }
+
+        const result = cabangList.map(c => {
+            const tokoInfo = c.toko || {};
+            const ratingData = reviewMap[c.id_cabang];
+            const avgRating = ratingData ? (ratingData.total / ratingData.count) : 0;
+            return {
+                id_cabang: c.id_cabang,
+                nama_cabang: c.nama_cabang,
+                alamat_lengkap: c.alamat_lengkap,
+                gambar: c.gambar,
+                status_toko: c.status_toko,
+                nama_toko: tokoInfo.nama_toko || null,
+                logo_toko: tokoInfo.logo_toko || null,
+                rating: avgRating > 0 ? avgRating.toFixed(1) : null,
+                total_ulasan: ratingData ? ratingData.count : 0,
+            };
+        });
+
+        res.status(200).json(result);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
 // 1. [GET] List Cabang Aktif dengan Rating Asli
 router.get("/", async (req, res) => {
     try {

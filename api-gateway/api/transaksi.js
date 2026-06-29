@@ -18,6 +18,34 @@ const supabaseAdmin = createClient(
 const storage = multer.memoryStorage();
 const upload = multer({ storage: storage });
 
+// [GET] Public High-Rating Reviews (Untuk Landing Page)
+router.get("/public-reviews", async (req, res) => {
+    try {
+        const { data, error } = await supabaseAdmin
+            .from("transaksi")
+            .select(`
+                id_transaksi,
+                skor_review,
+                komentar_review,
+                created_at,
+                pengguna:id_user (nama, gambar_profile),
+                cabang:id_cabang (nama_cabang, toko:id_toko(nama_toko))
+            `)
+            .gte("skor_review", 4)
+            .not("komentar_review", "is", null)
+            .neq("komentar_review", "")
+            .order("created_at", { ascending: false })
+            .limit(10);
+
+        if (error) throw error;
+
+        res.status(200).json(data);
+    } catch (error) {
+        console.error("Fetch Public Reviews Error:", error.message);
+        res.status(500).json({ message: error.message });
+    }
+});
+
 // [GET] List Transaksi (Otomatis Filter sesuai Role/User)
 router.get("/", async (req, res) => {
     try {
@@ -40,6 +68,10 @@ router.get("/", async (req, res) => {
             .single();
 
         // 3. Bangun Query dengan Join yang lengkap
+        // 3. Bangun Query dengan Join yang lengkap
+        const { page, limit } = req.query;
+        const isPaginated = !!page;
+
         let query = supabaseAdmin
             .from("transaksi")
             .select(`
@@ -61,18 +93,44 @@ router.get("/", async (req, res) => {
                     foto_perangkat,
                     status
                 )
-            `)
-            .order("created_at", { ascending: false });
+            `, { count: "exact" });
 
         // LOGIKA: Jika bukan Admin, dia hanya boleh lihat transaksinya sendiri
         if (profile.role !== "admin") {
             query = query.eq("id_user", user.id);
         }
 
-        const { data, error } = await query;
+        if (isPaginated) {
+            const pageNum = parseInt(page, 10);
+            const limitNum = parseInt(limit || 10, 10);
+            const from = (pageNum - 1) * limitNum;
+            const to = from + limitNum - 1;
+            query = query.range(from, to);
+        }
+
+        query = query.order("created_at", { ascending: false });
+
+        const { data, count, error } = await query;
         if (error) throw error;
 
-        res.status(200).json(data);
+        if (isPaginated) {
+            const pageNum = parseInt(page, 10);
+            const limitNum = parseInt(limit || 10, 10);
+            const totalPages = Math.ceil(count / limitNum);
+
+            res.status(200).json({
+                data: data,
+                pagination: {
+                    page: pageNum,
+                    limit: limitNum,
+                    total_items: count,
+                    total_pages: totalPages,
+                    has_next_page: pageNum < totalPages
+                }
+            });
+        } else {
+            res.status(200).json(data);
+        }
     } catch (error) {
         console.error("Fetch Transaksi Error:", error.message);
         res.status(500).json({ message: error.message });
@@ -110,14 +168,47 @@ router.get("/riwayat-teknisi", async (req, res) => {
 
         const idTeknisi = teknisiData.id_teknisi;
 
-        const { data, error } = await supabaseAdmin
+        const { page, limit } = req.query;
+        const isPaginated = !!page;
+
+        let query = supabaseAdmin
             .from("transaksi")
-            .select("id_transaksi, status_servis")
+            .select("id_transaksi, status_servis", { count: "exact" })
             .eq("id_teknisi", idTeknisi)
             .eq("status_servis", "selesai");
 
+        if (isPaginated) {
+            const pageNum = parseInt(page, 10);
+            const limitNum = parseInt(limit || 10, 10);
+            const from = (pageNum - 1) * limitNum;
+            const to = from + limitNum - 1;
+            query = query.range(from, to);
+        }
+
+        query = query.order("created_at", { ascending: false });
+
+        const { data, count, error } = await query;
+
         if (error) throw error;
-        res.status(200).json(data);
+        
+        if (isPaginated) {
+            const pageNum = parseInt(page, 10);
+            const limitNum = parseInt(limit || 10, 10);
+            const totalPages = Math.ceil(count / limitNum);
+
+            res.status(200).json({
+                data: data,
+                pagination: {
+                    page: pageNum,
+                    limit: limitNum,
+                    total_items: count,
+                    total_pages: totalPages,
+                    has_next_page: pageNum < totalPages
+                }
+            });
+        } else {
+            res.status(200).json(data);
+        }
     } catch (error) {
         console.error("Fetch Riwayat Teknisi Error:", error.message);
         res.status(500).json({ message: error.message });
@@ -166,6 +257,9 @@ router.get("/untuk-teknisi", async (req, res) => {
         const idCabang = teknisiData.id_cabang;
 
         // 4. Ambil transaksi milik teknisi ini ATAU yang menunggu tanpa teknisi (di cabang yang sama)
+        const { page, limit } = req.query;
+        const isPaginated = !!page;
+
         let orCondition = `id_teknisi.eq.${idTeknisi}`;
         if (idCabang) {
             orCondition += `,and(status_servis.eq.menunggu,id_teknisi.is.null,id_cabang.eq.${idCabang})`;
@@ -173,7 +267,7 @@ router.get("/untuk-teknisi", async (req, res) => {
             orCondition += `,and(status_servis.eq.menunggu,id_teknisi.is.null)`;
         }
 
-        const { data, error } = await supabaseAdmin
+        let query = supabaseAdmin
             .from("transaksi")
             .select(`
                 *,
@@ -190,14 +284,42 @@ router.get("/untuk-teknisi", async (req, res) => {
                     model,
                     foto_perangkat
                 )
-            `)
+            `, { count: "exact" })
             .or(orCondition)
-            .not("status_servis", "in", `("selesai","dibatalkan")`)
-            .order("created_at", { ascending: false });
+            .not("status_servis", "in", `("selesai","dibatalkan")`);
+
+        if (isPaginated) {
+            const pageNum = parseInt(page, 10);
+            const limitNum = parseInt(limit || 10, 10);
+            const from = (pageNum - 1) * limitNum;
+            const to = from + limitNum - 1;
+            query = query.range(from, to);
+        }
+
+        query = query.order("created_at", { ascending: false });
+
+        const { data, count, error } = await query;
 
         if (error) throw error;
 
-        res.status(200).json(data);
+        if (isPaginated) {
+            const pageNum = parseInt(page, 10);
+            const limitNum = parseInt(limit || 10, 10);
+            const totalPages = Math.ceil(count / limitNum);
+
+            res.status(200).json({
+                data: data,
+                pagination: {
+                    page: pageNum,
+                    limit: limitNum,
+                    total_items: count,
+                    total_pages: totalPages,
+                    has_next_page: pageNum < totalPages
+                }
+            });
+        } else {
+            res.status(200).json(data);
+        }
     } catch (error) {
         console.error("Fetch Transaksi Teknisi Error:", error.message);
         res.status(500).json({ message: error.message });
@@ -208,6 +330,14 @@ router.get("/untuk-teknisi", async (req, res) => {
 // [GET] Detail Transaksi Spesifik
 router.get("/:id", async (req, res) => {
     try {
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+
+        const { data: profile } = await supabaseAdmin.from("pengguna").select("role").eq("id_user", user.id).single();
+
         const { id } = req.params;
         const { data, error } = await supabaseAdmin
             .from("transaksi")
@@ -237,6 +367,12 @@ router.get("/:id", async (req, res) => {
         if (error) throw error;
         if (!data)
             return res.status(404).json({ message: "Transaksi tidak ditemukan" });
+
+        const isBuyer = data.id_user === user.id;
+        const isTech = data.teknisi?.id_user === user.id;
+        if (!isBuyer && !isTech && profile?.role !== "admin") {
+            return res.status(403).json({ message: "Akses ditolak" });
+        }
 
         // AMBIL PENGATURAN ANTRIAN TOKO
         const idToko = data.cabang?.id_toko;
@@ -298,19 +434,18 @@ router.post("/", async (req, res) => {
             return res.status(400).json({ message: "Cabang saat ini tidak dapat menerima pesanan karena belum memenuhi syarat aktif." });
         }
 
-        // 1. Ambil id_toko dari cabang untuk menentukan harga antrian
-        const { data: cabang } = await supabaseAdmin
-            .from("cabang")
-            .select("id_toko")
-            .eq("id_cabang", id_cabang)
-            .single();
+        const { data: perangkatInfo } = await supabaseAdmin.from("perangkat").select("status").eq("id_perangkat", id_perangkat).single();
+        if (perangkatInfo?.status !== "normal") {
+            return res.status(400).json({ message: "Perangkat sedang dalam proses servis lain atau tidak tersedia." });
+        }
 
+        // 1. Ambil id_toko dari cabang untuk menentukan harga antrian
         let initialTotal = total_bayar || 0;
-        if (cabang?.id_toko) {
+        if (cabangInfo?.id_toko) {
             const { data: settings } = await supabaseAdmin
                 .from("tipe_antrian_toko")
                 .select("*")
-                .eq("id_toko", cabang.id_toko)
+                .eq("id_toko", cabangInfo.id_toko)
                 .single();
             
             if (settings) {
@@ -647,7 +782,8 @@ router.patch("/:id/review", async (req, res) => {
             return res.status(404).json({ message: "Transaksi tidak ditemukan" });
         }
 
-        // Jika edit review (sudah ada review sebelumnya), cek batas 3 hari
+        // Bypass batas 3 hari sementara waktu (sampai ada kolom review_created_at di database)
+        /*
         if (existing.skor_review != null) {
             const reviewTime = new Date(existing.updated_at || existing.created_at);
             const now = new Date();
@@ -658,6 +794,7 @@ router.patch("/:id/review", async (req, res) => {
                 });
             }
         }
+        */
 
         const updateData = {};
         if (skor_review !== undefined) updateData.skor_review = skor_review;

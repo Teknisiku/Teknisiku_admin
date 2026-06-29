@@ -29,7 +29,8 @@ const upload = multer({
 //   Jika tidak dikirim, default tetap semua data (untuk admin).
 // ======================================
 router.get("/", async (req, res) => {
-    const { id_cabang, status_produk } = req.query;
+    const { id_cabang, status_produk, page, limit } = req.query;
+    const isPaginated = !!page;
 
     let query = supabase
         .from("katalog_produk")
@@ -39,7 +40,7 @@ router.get("/", async (req, res) => {
                 id,
                 url_gambar
             )
-        `);
+        `, { count: "exact" });
 
     if (id_cabang) {
         query = query.eq("id_cabang", id_cabang);
@@ -49,7 +50,17 @@ router.get("/", async (req, res) => {
         query = query.eq("status_produk", status_produk);
     }
 
-    const { data, error } = await query;
+    if (isPaginated) {
+        const pageNum = parseInt(page, 10);
+        const limitNum = parseInt(limit || 10, 10);
+        const from = (pageNum - 1) * limitNum;
+        const to = from + limitNum - 1;
+        query = query.range(from, to);
+    }
+
+    query = query.order("created_at", { ascending: false });
+
+    const { data, count, error } = await query;
 
     if (error) {
         return res.status(400).json({ error: error.message });
@@ -65,7 +76,24 @@ router.get("/", async (req, res) => {
         return produkSelesai;
     });
 
-    res.json(hasilResponse);
+    if (isPaginated) {
+        const pageNum = parseInt(page, 10);
+        const limitNum = parseInt(limit || 10, 10);
+        const totalPages = Math.ceil(count / limitNum);
+
+        res.json({
+            data: hasilResponse,
+            pagination: {
+                page: pageNum,
+                limit: limitNum,
+                total_items: count,
+                total_pages: totalPages,
+                has_next_page: pageNum < totalPages
+            }
+        });
+    } else {
+        res.json(hasilResponse);
+    }
 });
 
 // ======================================

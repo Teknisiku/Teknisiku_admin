@@ -459,10 +459,21 @@ router.post("/update-fcm", async (req, res) => {
 
 // --- UPDATE ROLE (Admin Only / Gateway Internal) ---
 router.post("/update-role/:id_user", async (req, res) => {
-    const { id_user } = req.params;
-    const { role } = req.body;
-
     try {
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+
+        const { data: profile } = await supabaseAdmin.from("pengguna").select("role").eq("id_user", user.id).single();
+        if (profile?.role !== "admin") {
+            return res.status(403).json({ message: "Akses ditolak" });
+        }
+
+        const { id_user } = req.params;
+        const { role } = req.body;
+
         const { data, error } = await supabaseAdmin
             .from("pengguna")
             .update({ role: role })

@@ -63,6 +63,69 @@ const getAuthUser = async (req) => {
 
 // --- ROUTES API TOKO ---
 
+// 0. GET PUBLIC STATS
+router.get("/public-stats", async (req, res) => {
+    try {
+        // 1. Total Mitra Toko
+        const { count: countToko } = await supabase
+            .from("toko")
+            .select("*", { count: "exact", head: true });
+
+        // 2. Total Cabang Tersebar
+        const { count: countCabang } = await supabase
+            .from("cabang")
+            .select("*", { count: "exact", head: true })
+            .eq("status_approval", "aktif")
+            .eq("status_toko", true);
+
+        // 3. Layanan Tersedia (produk + jasa dari cabang utama tiap toko)
+        const { data: allCabang } = await supabase
+            .from("cabang")
+            .select("id_cabang, id_toko, created_at")
+            .eq("status_approval", "aktif")
+            .eq("status_toko", true)
+            .order("created_at", { ascending: true });
+
+        let totalLayanan = 0;
+        
+        if (allCabang && allCabang.length > 0) {
+            // Filter cabang utama (id_toko unik, karena sudah diorder dari yang paling lama = dibuat pertama)
+            const cabangUtamaMap = new Map();
+            allCabang.forEach(c => {
+                if (!cabangUtamaMap.has(c.id_toko)) {
+                    cabangUtamaMap.set(c.id_toko, c.id_cabang);
+                }
+            });
+            
+            const cabangUtamaIds = Array.from(cabangUtamaMap.values());
+            
+            if (cabangUtamaIds.length > 0) {
+                // Hitung total produk di cabang-cabang utama
+                const { count: countProduk } = await supabase
+                    .from("katalog_produk")
+                    .select("*", { count: "exact", head: true })
+                    .in("id_cabang", cabangUtamaIds);
+                    
+                // Hitung total jasa di cabang-cabang utama
+                const { count: countJasa } = await supabase
+                    .from("katalog_jasa")
+                    .select("*", { count: "exact", head: true })
+                    .in("id_cabang", cabangUtamaIds);
+                    
+                totalLayanan = (countProduk || 0) + (countJasa || 0);
+            }
+        }
+
+        res.status(200).json({
+            toko: countToko || 0,
+            cabang: countCabang || 0,
+            layanan: totalLayanan
+        });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
 // 1. GET ALL TOKO
 router.get("/", async (req, res) => {
     try {
