@@ -523,8 +523,17 @@ router.patch("/:id", async (req, res) => {
             if (!isBuyer && profile?.role !== "admin") return res.status(403).json({ message: "Hanya pembeli yang dapat memberikan review" });
         }
         
-        if (req.body.status_servis !== undefined || req.body.total_bayar !== undefined) {
-            if (!isTechOrAdmin) return res.status(403).json({ message: "Hanya teknisi/admin yang dapat mengubah status servis atau total bayar" });
+        if (req.body.status_servis !== undefined) {
+            // Exception: Pembeli bisa membatalkan pesanan jika belum ada teknisi yang mengambil (id_teknisi null/menunggu)
+            const isBuyerCanceling = isBuyer && req.body.status_servis === "dibatalkan" && (!oldData.teknisi || !oldData.teknisi.id_user);
+            
+            if (!isTechOrAdmin && !isBuyerCanceling) {
+                return res.status(403).json({ message: "Hanya teknisi/admin yang dapat mengubah status servis" });
+            }
+        }
+        
+        if (req.body.total_bayar !== undefined) {
+            if (!isTechOrAdmin) return res.status(403).json({ message: "Hanya teknisi/admin yang dapat mengubah total bayar" });
         }
 
         // List field yang BOLEH diubah sesuai permintaanmu

@@ -3,6 +3,7 @@ const router = express.Router();
 const { createClient } = require("@supabase/supabase-js");
 const path = require("path");
 const multer = require("multer");
+const sharp = require("sharp");
 
 require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
 
@@ -122,10 +123,16 @@ router.post("/profile", upload.single("gambar_profile"), async (req, res) => {
             const fileName = `profile-${user.id}-${Date.now()}.${fileExt}`;
             const filePath = `gambar/pengguna_gambar_profile/${fileName}`;
 
+            // Mekanisme Pengecilan Gambar menggunakan Sharp
+            const compressedBuffer = await sharp(file.buffer)
+                .resize(800, 800, { fit: "inside", withoutEnlargement: true })
+                .jpeg({ quality: 80 })
+                .toBuffer();
+
             const { error: uploadError } = await supabaseAdmin.storage
                 .from("teknisiku_storage")
-                .upload(filePath, file.buffer, {
-                    contentType: file.mimetype,
+                .upload(filePath, compressedBuffer, {
+                    contentType: "image/jpeg",
                     upsert: true,
                 });
 

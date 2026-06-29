@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const { createClient } = require("@supabase/supabase-js");
 const multer = require("multer");
+const sharp = require("sharp");
 
 // Inisialisasi Supabase Clients
 const supabase = createClient(
@@ -280,10 +281,15 @@ router.post("/", upload.single("gambar"), async (req, res) => {
 
         if (req.file) {
             const fileName = `gambar/cabang_gambar/${Date.now()}-${req.file.originalname}`;
+            const compressedBuffer = await sharp(req.file.buffer)
+                .resize(800, 800, { fit: "inside", withoutEnlargement: true })
+                .jpeg({ quality: 80 })
+                .toBuffer();
+
             const { error: uploadError } = await supabaseAdmin.storage
                 .from("teknisiku_storage")
-                .upload(fileName, req.file.buffer, {
-                    contentType: req.file.mimetype,
+                .upload(fileName, compressedBuffer, {
+                    contentType: "image/jpeg",
                 });
 
             if (uploadError) throw uploadError;
@@ -421,7 +427,10 @@ router.post("/update/:id", upload.single("gambar"), async (req, res) => {
             .eq("id_cabang", id)
             .single();
             
-        if (fetchError || !currentCabang || currentCabang.id_owner !== user.id) {
+        const { data: profile } = await supabaseAdmin.from("pengguna").select("role").eq("id_user", user.id).single();
+        const isAdmin = profile?.role === "admin";
+            
+        if (fetchError || !currentCabang || (!isAdmin && currentCabang.id_owner !== user.id)) {
             return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik cabang ini" });
         }
 
@@ -452,10 +461,15 @@ router.post("/update/:id", upload.single("gambar"), async (req, res) => {
         // Logika Update Gambar
         if (req.file) {
             const fileName = `gambar/cabang_gambar/${Date.now()}-${req.file.originalname}`;
+            const compressedBuffer = await sharp(req.file.buffer)
+                .resize(800, 800, { fit: "inside", withoutEnlargement: true })
+                .jpeg({ quality: 80 })
+                .toBuffer();
+
             const { error: uploadError } = await supabaseAdmin.storage
                 .from("teknisiku_storage")
-                .upload(fileName, req.file.buffer, {
-                    contentType: req.file.mimetype,
+                .upload(fileName, compressedBuffer, {
+                    contentType: "image/jpeg",
                     upsert: true // Mengganti jika nama file bentrok
                 });
 
@@ -573,7 +587,10 @@ router.delete("/:id", async (req, res) => {
             .eq("id_cabang", id)
             .single();
             
-        if (fetchError || !currentCabang || currentCabang.id_owner !== user.id) {
+        const { data: profile } = await supabaseAdmin.from("pengguna").select("role").eq("id_user", user.id).single();
+        const isAdmin = profile?.role === "admin";
+            
+        if (fetchError || !currentCabang || (!isAdmin && currentCabang.id_owner !== user.id)) {
             return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik cabang ini" });
         }
 
