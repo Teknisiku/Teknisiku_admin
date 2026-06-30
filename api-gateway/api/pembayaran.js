@@ -50,7 +50,7 @@ router.post("/notification", async (req, res) => {
                 // Find transaction by order_id in JSONB metadata
                 const { data: trx, error: findError } = await supabaseAdmin
                     .from("transaksi")
-                    .select("id_transaksi, status_servis")
+                    .select("id_transaksi, status_servis, id_perangkat")
                     .filter('metadata_pembayaran->>order_id', 'eq', orderId)
                     .single();
 
@@ -71,6 +71,13 @@ router.post("/notification", async (req, res) => {
                     console.error("Update failed:", updateError.message);
                 } else {
                     console.log(`SUCCESS: Transaction ${trx.id_transaksi} marked as SELESAI`);
+                    
+                    if (trx.id_perangkat) {
+                        await supabaseAdmin
+                            .from("perangkat")
+                            .update({ status: "normal" })
+                            .eq("id_perangkat", trx.id_perangkat);
+                    }
                 }
             }
         }

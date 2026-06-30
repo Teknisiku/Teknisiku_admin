@@ -470,7 +470,7 @@ router.post("/", async (req, res) => {
         }
 
         const { data: perangkatInfo } = await supabaseAdmin.from("perangkat").select("status").eq("id_perangkat", id_perangkat).single();
-        if (perangkatInfo?.status !== "normal") {
+        if (perangkatInfo?.status !== "normal" && perangkatInfo?.status !== "selesai") {
             return res.status(400).json({ message: "Perangkat sedang dalam proses servis lain atau tidak tersedia." });
         }
 
