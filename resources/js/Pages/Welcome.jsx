@@ -389,7 +389,13 @@ export default function Welcome() {
             {/* --- FOOTER --- */}
             <footer className="py-12 border-t border-white/5 text-center bg-[#01060e]/50 backdrop-blur-sm relative z-10">
                 <div className="flex items-center justify-center gap-3 mb-6">
-                    <div className="w-8 h-8 bg-[#ee7711] rounded-lg flex items-center justify-center font-black text-[#020b17]">T</div>
+                    <div className="w-8 h-8 bg-[#ee7711] rounded-lg flex items-center justify-center overflow-hidden">
+                        <img 
+                            src="/vendor/scribe/images/logo2.png" 
+                            alt="Logo TeknisiKu" 
+                            className="w-full h-full object-contain p-1" // Tambahkan padding jika ingin logo tidak terlalu mepet ke pinggir
+                        />
+                    </div>
                     <span className="font-black text-white italic uppercase tracking-tighter">TeknisiKu.id</span>
                 </div>
                 <div className="flex justify-center gap-8 mb-6">

@@ -44,8 +44,12 @@ export default function Sidebar() {
             <aside className="w-64 bg-[#031225] border-r border-slate-800 flex flex-col h-screen sticky top-0 font-sans shadow-2xl z-50">
                 {/* Logo Section */}
                 <div className="p-8 mb-4 flex items-center gap-3">
-                    <div className="w-10 h-10 bg-[#ee7711] rounded-xl flex items-center justify-center font-black text-white text-xl shadow-lg shadow-orange-600/20">
-                        T
+                    <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-lg shadow-white-600/20 overflow-hidden">
+                        <img 
+                            src="/vendor/scribe/images/logo2.png" 
+                            alt="Logo TeknisiKu" 
+                            className="w-full h-full object-contain p-1.5" 
+                        />
                     </div>
                     <div>
                         <h1 className="text-white text-xl font-black tracking-tight leading-none">

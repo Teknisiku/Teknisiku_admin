@@ -28,8 +28,12 @@ export default function LoginAdmin() {
                 
                 {/* Logo & Header */}
                 <div className="text-center mb-10">
-                    <div className="w-16 h-16 bg-gradient-to-br from-[#ee7711] to-[#d66a0f] rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-[0_0_30px_rgba(238,119,17,0.3)] border border-white/20">
-                        <Wrench className="text-white" size={32} strokeWidth={2.5} />
+                    <div className="w-20 h-20 bg-white rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-[0_0_30px_rgba((255,255,255,0.2)] border border-white/10 overflow-hidden">
+                        <img 
+                            src="/vendor/scribe/images/logo2.png" 
+                            alt="Logo" 
+                            className="w-full h-full object-contain p-3" 
+                        />
                     </div>
                     <h1 className="text-3xl font-black text-white uppercase italic tracking-tight mb-2">
                         Teknisi<span className="text-[#ee7711]">Ku</span>
