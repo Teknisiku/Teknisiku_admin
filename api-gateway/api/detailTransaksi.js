@@ -23,6 +23,53 @@ router.get("/", async (req, res) => {
     res.status(200).json(data);
 });
 
+// GET detail transaksi berdasarkan id_transaksi
+router.get("/filter", async (req, res) => {
+    const { id_transaksi } = req.query;
+
+    const { data: jasa, error: err1 } = await supabase
+        .from("layanan_servis")
+        .select(`harga_jasa, is_verify, id_katalog_jasa, katalog_jasa (nama_layanan, gambar)`)
+        .eq("id_transaksi", id_transaksi);
+
+    const { data: produk, error: err2 } = await supabase
+        .from("detail_transaksi")
+        .select(`harga_produk, jumlah, is_verify, id_katalog_produk, katalog_produk (nama_produk, gambar)`)
+        .eq("id_transaksi", id_transaksi);
+
+    if (err1 || err2) return res.status(500).json({ error: "Gagal ambil data" });
+
+    // Gabungkan data
+    const combinedData = [
+        ...jasa.map(item => ({ 
+            id_item: item.id_katalog_jasa,
+            nama: item.katalog_jasa?.nama_layanan, 
+            gambar: item.katalog_jasa?.gambar || null,
+            harga_satuan: item.harga_jasa,
+            harga: item.harga_jasa, // Tetap total harga untuk compatibility
+            jumlah: 1, // Jasa dihitung 1
+            total_harga: item.harga_jasa,
+            tipe: 'jasa', 
+            is_verify: item.is_verify 
+        })),
+        ...produk.map(item => ({ 
+            id_item: item.id_katalog_produk,
+            nama: item.katalog_produk?.nama_produk, 
+            gambar: item.katalog_produk?.gambar || null,
+            harga_satuan: item.harga_produk,
+            harga: item.harga_produk * item.jumlah, // KEMBALIKAN KE TOTAL UNTUK COMPATIBILITY
+            jumlah: item.jumlah,
+            total_harga: item.harga_produk * item.jumlah,
+            tipe: 'produk', 
+            is_verify: item.is_verify 
+        }))
+    ];
+
+    // PENTING: Kirim sebagai object agar mudah dibaca Flutter
+    res.status(200).json({ detail_list: combinedData });
+});
+
+
 // POST tambah detail transaksi
 router.post("/", async (req, res) => {
     const {

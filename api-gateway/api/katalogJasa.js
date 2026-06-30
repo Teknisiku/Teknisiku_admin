@@ -25,21 +25,57 @@ const upload = multer({
 
 // ============================
 // GET ALL
+// FIX: filter berdasarkan id_cabang (query param)
+// agar teknisi hanya melihat katalog jasa milik cabangnya.
+// Jika id_cabang tidak dikirim, tetap fallback ke semua data
+// (berguna untuk halaman admin/owner yang butuh semua cabang).
 // ============================
 router.get("/", async (req, res) => {
 
     try {
+        const { id_cabang, page, limit } = req.query;
+        const isPaginated = !!page;
 
-        const { data, error } = await supabase
+        let query = supabase
             .from("katalog_jasa")
-            .select("*")
-            .order("created_at", {
-                ascending: false
-            });
+            .select("*", { count: "exact" });
+
+        if (id_cabang) {
+            query = query.eq("id_cabang", id_cabang);
+        }
+
+        if (isPaginated) {
+            const pageNum = parseInt(page, 10);
+            const limitNum = parseInt(limit || 10, 10);
+            const from = (pageNum - 1) * limitNum;
+            const to = from + limitNum - 1;
+            query = query.range(from, to);
+        }
+
+        query = query.order("created_at", { ascending: false });
+
+        const { data, count, error } = await query;
 
         if (error) throw error;
 
-        res.status(200).json(data);
+        if (isPaginated) {
+            const pageNum = parseInt(page, 10);
+            const limitNum = parseInt(limit || 10, 10);
+            const totalPages = Math.ceil(count / limitNum);
+
+            res.status(200).json({
+                data: data,
+                pagination: {
+                    page: pageNum,
+                    limit: limitNum,
+                    total_items: count,
+                    total_pages: totalPages,
+                    has_next_page: pageNum < totalPages
+                }
+            });
+        } else {
+            res.status(200).json(data);
+        }
 
     } catch (err) {
 
@@ -47,6 +83,40 @@ router.get("/", async (req, res) => {
             error: err.message
         });
 
+    }
+});
+
+// ============================
+// GET AVERAGE PRICE
+// ============================
+router.get("/:id/average-price", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { id_cabang } = req.query;
+
+        const { data, error } = await supabase
+            .from("layanan_servis")
+            .select("harga_jasa, transaksi!inner(id_cabang)")
+            .eq("id_katalog_jasa", id)
+            .eq("transaksi.id_cabang", id_cabang);
+
+        if (error) throw error;
+
+        console.log("DEBUG average-price id:", id, "id_cabang:", id_cabang, "data:", JSON.stringify(data));
+
+        if (!data || data.length === 0) {
+            return res.status(200).json({ average_price: null });
+        }
+
+        let sum = 0;
+        data.forEach(item => {
+            sum += Number(item.harga_jasa || 0);
+        });
+        const avg = sum / data.length;
+
+        res.status(200).json({ average_price: avg, debug_data: data });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
     }
 });
 

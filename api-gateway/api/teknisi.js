@@ -3,7 +3,7 @@ const router = express.Router();
 const { createClient } = require("@supabase/supabase-js");
 const path = require("path");
 const multer = require("multer");
-
+const { sendNotification } = require("./notifikasi");
 // Pastikan .env dimuat sebelum createClient
 require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
 
@@ -86,6 +86,31 @@ router.post(
                 });
             }
 
+            // 1.5. Validasi Transaksi Aktif (Mencegah user daftar saat masih ada pesanan berjalan)
+            const { data: activeTrx, error: trxError } = await supabaseAdmin
+                .from("transaksi")
+                .select("id_transaksi")
+                .eq("id_user", user.id)
+                .not("status_servis", "in", '("selesai","dibatalkan","ditolak")')
+                .limit(1);
+            
+            // 1.6. Validasi Perangkat Aktif
+            const { data: activeDevice, error: devError } = await supabaseAdmin
+                .from("perangkat")
+                .select("id_perangkat")
+                .eq("id_user", user.id)
+                .not("status", "in", '("normal","selesai","dibatalkan")')
+                .limit(1);
+
+            if (trxError) throw trxError;
+            if (devError) throw devError;
+
+            if ((activeTrx && activeTrx.length > 0) || (activeDevice && activeDevice.length > 0)) {
+                return res.status(400).json({
+                    message: "Akses ditolak. Pastikan Anda tidak memiliki pesanan (invoice) atau perangkat yang belum selesai diservis!",
+                });
+            }
+
             // Helper Upload menggunakan supabaseAdmin agar bypass RLS storage jika perlu
             const uploadFile = async (file, folderName) => {
                 const fileExt = file.originalname.split(".").pop();
@@ -132,6 +157,7 @@ router.post(
                     ijazah: urlIjazah,
                     ktp: urlKtp,
                     sertifikat: urlSertifikat,
+                    status_aktif: null,
                 });
 
             if (techError) {
@@ -139,20 +165,9 @@ router.post(
                 throw techError;
             }
 
-            // 4. Update Role di tabel pengguna (Gunakan Admin untuk bypass RLS update)
-            const { error: roleError } = await supabaseAdmin
-                .from("pengguna")
-                .update({ role: "teknisi" })
-                .eq("id_user", user.id);
-
-            if (roleError) {
-                console.error("[DB ERROR] Update Role:", roleError.message);
-                throw roleError;
-            }
-
             res.status(201).json({
                 message:
-                    "Pendaftaran berhasil! Role kamu sudah diupdate menjadi Teknisi.",
+                    "Pendaftaran berhasil! Pengajuan teknisi sedang diproses.",
                 dokumen: {
                     ijazah: urlIjazah,
                     ktp: urlKtp,
@@ -249,6 +264,7 @@ router.get("/", async (req, res) => {
                 ijazah,
                 sertifikat,
                 ktp,
+                status_aktif,
                 created_at,
                 pengguna (
                     nama,
@@ -296,11 +312,16 @@ router.get("/:id", async (req, res) => {
 router.patch("/:id", async (req, res) => {
     try {
         const { id } = req.params;
-        const { id_cabang, deskripsi } = req.body;
+        const { id_cabang, deskripsi, status_aktif } = req.body;
 
         const updateData = {};
         if (id_cabang) updateData.id_cabang = id_cabang;
         if (deskripsi) updateData.deskripsi = deskripsi;
+        
+        // Pastikan status_aktif diperlakukan sebagai boolean
+        if (status_aktif !== undefined) {
+            updateData.status_aktif = (status_aktif === true || status_aktif === 'true' || status_aktif === 1);
+        }
 
         const { data, error } = await supabaseAdmin
             .from("teknisi")
@@ -324,9 +345,12 @@ router.delete("/:id", async (req, res) => {
 
         if (!token) return res.status(401).json({ message: "Unauthenticated" });
 
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+
         const { data: dataTeknisi, error: findError } = await supabaseAdmin
             .from("teknisi")
-            .select("id_user")
+            .select("id_user, id_cabang")
             .eq("id_teknisi", id)
             .single();
 
@@ -334,6 +358,17 @@ router.delete("/:id", async (req, res) => {
             return res
                 .status(404)
                 .json({ message: "Data teknisi tidak ditemukan" });
+        }
+
+        // Cek owner cabang
+        const { data: cabang, error: cabangError } = await supabaseAdmin
+            .from("cabang")
+            .select("id_owner")
+            .eq("id_cabang", dataTeknisi.id_cabang)
+            .single();
+            
+        if (cabangError || !cabang || cabang.id_owner !== user.id) {
+            return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik cabang ini" });
         }
 
         const userId = dataTeknisi.id_user;
@@ -358,6 +393,137 @@ router.delete("/:id", async (req, res) => {
         });
     } catch (error) {
         console.error("Delete Error:", error.message);
+        res.status(500).json({ message: error.message });
+    }
+});
+// ── ROUTE BARU: APPROVE TEKNISI (OLEH OWNER) ──────────────────────────────
+router.post("/:id/approve", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+
+        // 1. Dapatkan id_user dari teknisi
+        const { data: dataTeknisi, error: findError } = await supabaseAdmin
+            .from("teknisi")
+            .select("id_user, id_cabang")
+            .eq("id_teknisi", id)
+            .single();
+
+        if (findError || !dataTeknisi) {
+            return res.status(404).json({ message: "Data teknisi tidak ditemukan" });
+        }
+
+        // Cek owner cabang
+        const { data: cabang, error: cabangError } = await supabaseAdmin
+            .from("cabang")
+            .select("id_owner")
+            .eq("id_cabang", dataTeknisi.id_cabang)
+            .single();
+            
+        if (cabangError || !cabang || cabang.id_owner !== user.id) {
+            return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik cabang ini" });
+        }
+
+        const userId = dataTeknisi.id_user;
+
+        // 2. Update status_aktif = true
+        const { error: updateError } = await supabaseAdmin
+            .from("teknisi")
+            .update({ status_aktif: true })
+            .eq("id_teknisi", id);
+
+        if (updateError) throw updateError;
+
+        // 3. Update role di pengguna = 'teknisi'
+        const { error: roleError } = await supabaseAdmin
+            .from("pengguna")
+            .update({ role: "teknisi" })
+            .eq("id_user", userId);
+
+        if (roleError) throw roleError;
+
+        // 4. Kirim notifikasi
+        try {
+            await sendNotification({
+                id_user: userId,
+                title: "Pengajuan Teknisi Disetujui",
+                body: "Selamat! Pengajuan Anda sebagai teknisi telah disetujui oleh Owner cabang.",
+                type: "pengajuan_teknisi_approved",
+                relation_id: id
+            });
+        } catch (notifErr) {
+            console.error("Gagal mengirim notifikasi approve teknisi:", notifErr.message);
+        }
+
+        res.status(200).json({ message: "Berhasil menyetujui teknisi" });
+    } catch (error) {
+        console.error("Approve Teknisi Error:", error.message);
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// ── ROUTE BARU: REJECT TEKNISI (OLEH OWNER) ──────────────────────────────
+router.post("/:id/reject", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const token = req.headers.authorization?.split(" ")[1];
+        if (!token) return res.status(401).json({ message: "Unauthenticated" });
+
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ message: "Token Invalid" });
+
+        // 1. Dapatkan id_user dari teknisi
+        const { data: dataTeknisi, error: findError } = await supabaseAdmin
+            .from("teknisi")
+            .select("id_user, id_cabang")
+            .eq("id_teknisi", id)
+            .single();
+
+        if (findError || !dataTeknisi) {
+            return res.status(404).json({ message: "Data teknisi tidak ditemukan" });
+        }
+
+        // Cek owner cabang
+        const { data: cabang, error: cabangError } = await supabaseAdmin
+            .from("cabang")
+            .select("id_owner")
+            .eq("id_cabang", dataTeknisi.id_cabang)
+            .single();
+            
+        if (cabangError || !cabang || cabang.id_owner !== user.id) {
+            return res.status(403).json({ message: "Akses ditolak: Anda bukan pemilik cabang ini" });
+        }
+
+        const userId = dataTeknisi.id_user;
+
+        // 2. Hapus data dari tabel teknisi
+        const { error: deleteError } = await supabaseAdmin
+            .from("teknisi")
+            .delete()
+            .eq("id_teknisi", id);
+
+        if (deleteError) throw deleteError;
+
+        // 3. Kirim notifikasi
+        try {
+            await sendNotification({
+                id_user: userId,
+                title: "Pengajuan Teknisi Ditolak",
+                body: "Maaf, pengajuan Anda sebagai teknisi belum dapat disetujui saat ini.",
+                type: "pengajuan_teknisi_rejected",
+                relation_id: id
+            });
+        } catch (notifErr) {
+            console.error("Gagal mengirim notifikasi reject teknisi:", notifErr.message);
+        }
+
+        res.status(200).json({ message: "Berhasil menolak pengajuan teknisi" });
+    } catch (error) {
+        console.error("Reject Teknisi Error:", error.message);
         res.status(500).json({ message: error.message });
     }
 });

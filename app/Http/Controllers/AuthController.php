@@ -21,7 +21,7 @@ class AuthController extends Controller
         }
 
         // Pastikan URL menyertakan prefix /api/auth sesuai struktur Express
-        $response = Http::withToken($token)->get('http://localhost:3000/api/auth/admin/pengguna');
+        $response = Http::withToken($token)->get(env('API_GATEWAY_URL') . '/api/auth/admin/pengguna');
 
         // Debugging jika gagal
         if (!$response->successful()) {
@@ -52,7 +52,7 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
-        $response = Http::post('http://localhost:3000/api/auth/login', $request->all());
+        $response = Http::post(env('API_GATEWAY_URL') . '/api/auth/login', $request->all());
 
         if ($response->successful()) {
             $data = $response->json();
@@ -81,8 +81,7 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-        // Pastikan menggunakan Auth bawaan Laravel
-        \Illuminate\Support\Facades\Auth::logout();
+        // Menghapus penggunaan Auth::logout() karena aplikasi menggunakan custom session
 
         // Hapus session agar benar-benar bersih (cek dulu apakah session ada)
         if ($request->hasSession()) {
@@ -124,7 +123,7 @@ class AuthController extends Controller
                 file_get_contents($file->getRealPath()),
                 $file->getClientOriginalName()
             )
-            ->post('http://localhost:3000/api/auth/profile/upload');
+            ->post(env('API_GATEWAY_URL') . '/api/auth/profile/upload');
 
         if ($response->successful()) {
             return response()->json($response->json(), 200);

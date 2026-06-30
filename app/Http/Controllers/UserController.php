@@ -116,13 +116,20 @@ class UserController extends Controller
 
             // Jika dia owner, tarik info cabang yang dikelola
             if (!empty($u['managed_cabang']) && is_array($u['managed_cabang'])) {
-                $u['daftar_cabang'] = array_map(function($c) {
+                $approved_cabang = array_filter($u['managed_cabang'], function($c) {
+                    return isset($c['status_approval']) && $c['status_approval'] === 'aktif';
+                });
+
+                $u['daftar_cabang'] = array_values(array_map(function($c) {
                     return $c['nama_cabang'] ?? null;
-                }, $u['managed_cabang']);
+                }, $approved_cabang));
 
                 // Fallback nama_cabang single jika hanya ada 1
-                if (count($u['managed_cabang']) === 1) {
-                    $u['nama_cabang'] = $u['managed_cabang'][0]['nama_cabang'] ?? null;
+                if (count($approved_cabang) === 1) {
+                    // Pakai array_values karena array_filter bisa membuat key tidak berurutan
+                    $u['nama_cabang'] = array_values($approved_cabang)[0]['nama_cabang'] ?? null;
+                } else if (count($approved_cabang) === 0) {
+                    $u['nama_cabang'] = null;
                 }
             }
 
@@ -243,7 +250,11 @@ class UserController extends Controller
             ]);
         }
 
-        $owner['cabang_list'] = is_array($cabangList) ? $cabangList : [];
+        $filteredCabangList = array_filter(is_array($cabangList) ? $cabangList : [], function($c) {
+            return isset($c['status_approval']) && $c['status_approval'] === 'aktif';
+        });
+
+        $owner['cabang_list'] = array_values($filteredCabangList);
 
         return Inertia::render('penggunaDetailOwner', [
             'user'  => session('admin'),
@@ -278,14 +289,18 @@ class UserController extends Controller
     {
         $request->validate([
             'nama'           => 'required|string|max:255',
-            'gambar_profile' => 'nullable|file|image|mimes:jpeg,png,jpg|max:2048',
+            'no_telp'        => 'nullable|string|max:20', 
+            'gambar_profile' => 'nullable|file|image|mimes:jpeg,png,jpg|max:10240',
         ]);
 
         $token = session('access_token') ?? $request->bearerToken();
         if (!$token) return response()->json(['message' => 'Unauthorized'], 401);
 
         $api     = Http::withToken($token)->asMultipart();
-        $payload = ['nama' => $request->nama];
+        $payload = [
+            'nama'    => $request->nama,
+            'no_telp' => $request->no_telp, 
+        ];
 
         if ($request->hasFile('gambar_profile')) {
             $api = $api->attach(

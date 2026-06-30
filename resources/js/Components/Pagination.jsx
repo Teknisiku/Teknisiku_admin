@@ -1,14 +1,14 @@
 import React from 'react';
 import { Link } from '@inertiajs/react';
 
-const Pagination = ({ links }) => {
-    // KODE ASLI: Jika data sedikit (links cuma 3 atau kurang), pagination disembunyikan otomatis
-    if (!links || links.length <= 3) return null;
+const Pagination = ({ links, onPageChange, totalItems, from, to }) => {
+    // Tetap sembunyikan jika benar-benar tidak ada data
+    if (!links || links.length === 0 || totalItems === 0) return null;
 
     // Mengambil elemen pertama (Sebelumnya) dan elemen terakhir (Selanjutnya)
     const previousLink = links[0];
     const nextLink = links[links.length - 1];
-    
+
     // Mengambil hanya angka halaman saja (elemen di antara Sebelumnya dan Selanjutnya)
     const pageLinks = links.slice(1, -1);
 
@@ -22,72 +22,122 @@ const Pagination = ({ links }) => {
     // Fungsi pembantu untuk menghasilkan style tombol dinamis
     const getButtonStyle = (link) => {
         let baseStyle = "relative inline-flex items-center px-4 py-2 text-xs font-bold rounded-xl border transition-all duration-200 ";
-        
+
         if (link.active) {
             baseStyle += "z-10 bg-[#ee7711] border-[#ee7711] text-white shadow-lg shadow-orange-600/20";
-        } else if (!link.url) {
+        } else if (!link.url && !onPageChange) {
             baseStyle += "border-slate-800/50 bg-slate-900/20 text-slate-600 cursor-not-allowed";
+        } else if (onPageChange && link.page === undefined) {
+             baseStyle += "border-slate-800/50 bg-slate-900/20 text-slate-600 cursor-not-allowed";
         } else {
             baseStyle += "border-slate-800 bg-slate-900/50 text-slate-400 hover:bg-slate-800 hover:text-white";
         }
         return baseStyle;
     };
 
+    const handleClick = (e, link) => {
+        if (onPageChange && link.page !== undefined) {
+            e.preventDefault();
+            onPageChange(link.page);
+        }
+    };
+
     return (
-        <div className="flex items-center justify-between border-t border-slate-800 bg-[#031225] p-4 rounded-b-2xl shadow-xl w-full">
-            
-            {/* 1. Pojok Kiri: Tombol Sebelumnya */}
-            <div>
-                {previousLink.url ? (
-                    <Link
-                        href={previousLink.url}
-                        dangerouslySetInnerHTML={{ __html: cleanLabel(previousLink.label) }}
-                        className={getButtonStyle(previousLink)}
-                    />
+        <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-800 bg-[#031225] p-4 rounded-2xl shadow-xl w-full gap-4 mt-6">
+
+            {/* INFO DATA (Sisi Kiri) */}
+            <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                {totalItems > 0 ? (
+                    <>
+                        Menampilkan <span className="text-white">{from}</span> - <span className="text-white">{to}</span> dari <span className="text-white">{totalItems}</span> Data
+                    </>
                 ) : (
-                    <span
-                        dangerouslySetInnerHTML={{ __html: cleanLabel(previousLink.label) }}
-                        className={getButtonStyle(previousLink)}
-                    />
+                    "Tidak ada data"
                 )}
             </div>
 
-            {/* 2. Posisi Tengah: Khusus Angka Halaman */}
-            <div className="hidden sm:flex items-center justify-center">
-                <nav className="isolate inline-flex gap-1.5" aria-label="Pagination">
-                    {pageLinks.map((link, index) => 
-                        link.url ? (
-                            <Link
-                                key={index}
-                                href={link.url}
-                                dangerouslySetInnerHTML={{ __html: cleanLabel(link.label) }}
-                                className={getButtonStyle(link)}
+            <div className="flex items-center gap-4">
+                {/* 1. Tombol Sebelumnya */}
+                <div>
+                    {previousLink.url || (onPageChange && previousLink.page) ? (
+                        onPageChange ? (
+                            <button
+                                onClick={(e) => handleClick(e, previousLink)}
+                                disabled={!previousLink.page}
+                                dangerouslySetInnerHTML={{ __html: cleanLabel(previousLink.label) }}
+                                className={getButtonStyle(previousLink)}
                             />
                         ) : (
-                            <span
-                                key={index}
-                                dangerouslySetInnerHTML={{ __html: cleanLabel(link.label) }}
-                                className={getButtonStyle(link)}
+                            <Link
+                                href={previousLink.url}
+                                dangerouslySetInnerHTML={{ __html: cleanLabel(previousLink.label) }}
+                                className={getButtonStyle(previousLink)}
                             />
                         )
+                    ) : (
+                        <span
+                            dangerouslySetInnerHTML={{ __html: cleanLabel(previousLink.label) }}
+                            className={getButtonStyle(previousLink)}
+                        />
                     )}
-                </nav>
-            </div>
+                </div>
 
-            {/* 3. Pojok Kanan: Tombol Selanjutnya */}
-            <div>
-                {nextLink.url ? (
-                    <Link
-                        href={nextLink.url}
-                        dangerouslySetInnerHTML={{ __html: cleanLabel(nextLink.label) }}
-                        className={getButtonStyle(nextLink)}
-                    />
-                ) : (
-                    <span
-                        dangerouslySetInnerHTML={{ __html: cleanLabel(nextLink.label) }}
-                        className={getButtonStyle(nextLink)}
-                    />
-                )}
+                {/* 2. Angka Halaman */}
+                <div className="hidden md:flex items-center justify-center">
+                    <nav className="isolate inline-flex gap-1.5" aria-label="Pagination">
+                        {pageLinks.map((link, index) => {
+                            const isLinkActive = link.url || onPageChange;
+                            return isLinkActive ? (
+                                onPageChange ? (
+                                    <button
+                                        key={index}
+                                        onClick={(e) => handleClick(e, link)}
+                                        dangerouslySetInnerHTML={{ __html: cleanLabel(link.label) }}
+                                        className={getButtonStyle(link)}
+                                    />
+                                ) : (
+                                    <Link
+                                        key={index}
+                                        href={link.url}
+                                        dangerouslySetInnerHTML={{ __html: cleanLabel(link.label) }}
+                                        className={getButtonStyle(link)}
+                                    />
+                                )
+                            ) : (
+                                <span
+                                    key={index}
+                                    dangerouslySetInnerHTML={{ __html: cleanLabel(link.label) }}
+                                    className={getButtonStyle(link)}
+                                />
+                            )
+                        })}
+                    </nav>
+                </div>
+
+                {/* 3. Tombol Selanjutnya */}
+                <div>
+                    {nextLink.url || (onPageChange && nextLink.page) ? (
+                        onPageChange ? (
+                            <button
+                                onClick={(e) => handleClick(e, nextLink)}
+                                disabled={!nextLink.page}
+                                dangerouslySetInnerHTML={{ __html: cleanLabel(nextLink.label) }}
+                                className={getButtonStyle(nextLink)}
+                            />
+                        ) : (
+                            <Link
+                                href={nextLink.url}
+                                dangerouslySetInnerHTML={{ __html: cleanLabel(nextLink.label) }}
+                                className={getButtonStyle(nextLink)}
+                            />
+                        )
+                    ) : (
+                        <span
+                            dangerouslySetInnerHTML={{ __html: cleanLabel(nextLink.label) }}
+                            className={getButtonStyle(nextLink)}
+                        />
+                    )}
+                </div>
             </div>
 
         </div>

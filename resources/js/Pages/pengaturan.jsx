@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { Head, usePage, useForm, router } from "@inertiajs/react";
 import Sidebar from "@/Components/Sidebar";
-import Modal from "@/Components/Modal"; // Pastikan path ini sesuai dengan lokasi Modal.jsx kamu
+import Modal from "@/Components/Modal";
+import axios from "axios";
+import Swal from "sweetalert2";
 import {
     User,
     Lock,
@@ -13,15 +15,23 @@ import {
     AlertCircle,
     Trash2,
     AlertTriangle,
+    Eye,
+    EyeOff,
 } from "lucide-react";
 
 export default function Pengaturan() {
     const { props } = usePage();
     const user = props.auth?.user || props.user;
+    const token = props.auth?.token;
 
     // --- State untuk Modal Konfirmasi Hapus ---
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
+
+    // --- State untuk Show/Hide Password ---
+    const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+    const [showNewPassword, setShowNewPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
     // Form untuk Profil
     const {
@@ -35,18 +45,13 @@ export default function Pengaturan() {
         gambar_profile: null,
     });
 
-    // Form untuk Password
-    const {
-        data: passwordData,
-        setData: setPasswordData,
-        post: postPassword,
-        processing: passwordProcessing,
-        reset: resetPassword,
-        errors: passwordErrors,
-    } = useForm({
+    // Form untuk Password (Sekarang manual state agar sinkron dengan axios)
+    const [passwordData, setPasswordData] = useState({
+        old_password: "",
         password: "",
         password_confirmation: "",
     });
+    const [passwordProcessing, setPasswordProcessing] = useState(false);
 
     // State untuk handle preview foto profil
     const [preview, setPreview] = useState(user?.gambar_profile);
@@ -77,7 +82,7 @@ export default function Pengaturan() {
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () =>
-                setTimeout(() => alert("Profil berhasil diperbarui"), 100),
+                Swal.fire("Berhasil", "Profil berhasil diperbarui", "success"),
         });
     };
 
@@ -91,9 +96,10 @@ export default function Pengaturan() {
                 onSuccess: () => {
                     setIsDeleting(false);
                     setIsModalOpen(false); // Tutup modal setelah berhasil
-                    setTimeout(
-                        () => alert("Foto profil berhasil dihapus"),
-                        100,
+                    Swal.fire(
+                        "Berhasil",
+                        "Foto profil berhasil dihapus",
+                        "success",
                     );
                 },
                 onError: () => {
@@ -105,14 +111,65 @@ export default function Pengaturan() {
         );
     };
 
-    const submitPassword = (e) => {
+    const submitPassword = async (e) => {
         e.preventDefault();
-        postPassword("/admin/change-password", {
-            onSuccess: () => {
-                resetPassword();
-                setTimeout(() => alert("Password berhasil diperbarui"), 100);
-            },
-        });
+
+        if (!passwordData.old_password) {
+            Swal.fire("Gagal", "Password saat ini wajib diisi", "error");
+            return;
+        }
+
+        if (!passwordData.password || !passwordData.password_confirmation) {
+            Swal.fire(
+                "Gagal",
+                "Password baru dan konfirmasi wajib diisi",
+                "error",
+            );
+            return;
+        }
+
+        if (passwordData.password !== passwordData.password_confirmation) {
+            Swal.fire("Gagal", "Konfirmasi password tidak cocok", "error");
+            return;
+        }
+
+        if (passwordData.password.length < 6) {
+            Swal.fire("Gagal", "Password minimal 6 karakter", "error");
+            return;
+        }
+
+        setPasswordProcessing(true);
+
+        try {
+            const response = await axios.post(
+                "http://localhost:3000/api/user/change-password",
+                { 
+                    old_password: passwordData.old_password,
+                    password: passwordData.password 
+                },
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                },
+            );
+
+            if (response.status === 200) {
+                Swal.fire(
+                    "Berhasil",
+                    "Password berhasil diperbarui",
+                    "success",
+                );
+                setPasswordData({ old_password: "", password: "", password_confirmation: "" });
+            }
+        } catch (error) {
+            console.error("Change Password Error:", error);
+            const msg =
+                error.response?.data?.message || "Gagal memperbarui password";
+            Swal.fire("Gagal", msg, "error");
+        } finally {
+            setPasswordProcessing(false);
+        }
     };
 
     return (
@@ -199,6 +256,11 @@ export default function Pengaturan() {
                                     <p className="text-[10px] text-slate-500 font-bold uppercase mt-4 tracking-widest">
                                         Ubah Foto Profil
                                     </p>
+                                    {profileErrors.gambar_profile && (
+                                        <p className="text-red-500 text-[10px] mt-2 bg-red-500/10 px-3 py-1 rounded">
+                                            {profileErrors.gambar_profile}
+                                        </p>
+                                    )}
                                 </div>
 
                                 {/* Nama Input */}
@@ -282,60 +344,129 @@ export default function Pengaturan() {
                             </h3>
 
                             <div className="space-y-6">
+                                {/* Password Saat Ini */}
                                 <div>
                                     <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2">
                                         Password Saat Ini
                                     </label>
-                                    <input
-                                        type="password"
-                                        placeholder="••••••••"
-                                        className="w-full bg-[#020b17] border border-slate-800 rounded-xl px-4 py-3.5 text-sm text-white focus:outline-none focus:border-[#ee7711] focus:ring-1 focus:ring-[#ee7711]/20 transition-all"
-                                    />
+                                    <div className="relative">
+                                        <input
+                                            type={
+                                                showCurrentPassword
+                                                    ? "text"
+                                                    : "password"
+                                            }
+                                            placeholder="••••••••"
+                                            value={passwordData.old_password}
+                                            onChange={(e) =>
+                                                setPasswordData({
+                                                    ...passwordData,
+                                                    old_password: e.target.value,
+                                                })
+                                            }
+                                            className="w-full bg-[#020b17] border border-slate-800 rounded-xl px-4 py-3.5 pr-12 text-sm text-white focus:outline-none focus:border-[#ee7711] focus:ring-1 focus:ring-[#ee7711]/20 transition-all"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setShowCurrentPassword(
+                                                    !showCurrentPassword,
+                                                )
+                                            }
+                                            className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#ee7711] transition-colors"
+                                        >
+                                            {showCurrentPassword ? (
+                                                <EyeOff size={18} />
+                                            ) : (
+                                                <Eye size={18} />
+                                            )}
+                                        </button>
+                                    </div>
                                 </div>
 
                                 <div className="h-px bg-slate-800/50 my-2"></div>
 
+                                {/* Password Baru */}
                                 <div>
                                     <label className="text-[10px] font-black text-[#ee7711] uppercase tracking-widest block mb-2">
                                         Password Baru
                                     </label>
-                                    <input
-                                        type="password"
-                                        placeholder="Masukkan password baru"
-                                        value={passwordData.password}
-                                        onChange={(e) =>
-                                            setPasswordData(
-                                                "password",
-                                                e.target.value,
-                                            )
-                                        }
-                                        className="w-full bg-[#020b17] border border-slate-800 rounded-xl px-4 py-3.5 text-sm text-white focus:outline-none focus:border-[#ee7711] focus:ring-1 focus:ring-[#ee7711]/20 transition-all"
-                                    />
-                                    {passwordErrors.password && (
-                                        <p className="text-red-500 text-[10px] mt-1">
-                                            {passwordErrors.password}
-                                        </p>
-                                    )}
+                                    <div className="relative">
+                                        <input
+                                            type={
+                                                showNewPassword
+                                                    ? "text"
+                                                    : "password"
+                                            }
+                                            placeholder="Masukkan password baru"
+                                            value={passwordData.password}
+                                            onChange={(e) =>
+                                                setPasswordData({
+                                                    ...passwordData,
+                                                    password: e.target.value,
+                                                })
+                                            }
+                                            className="w-full bg-[#020b17] border border-slate-800 rounded-xl px-4 py-3.5 pr-12 text-sm text-white focus:outline-none focus:border-[#ee7711] focus:ring-1 focus:ring-[#ee7711]/20 transition-all"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setShowNewPassword(
+                                                    !showNewPassword,
+                                                )
+                                            }
+                                            className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#ee7711] transition-colors"
+                                        >
+                                            {showNewPassword ? (
+                                                <EyeOff size={18} />
+                                            ) : (
+                                                <Eye size={18} />
+                                            )}
+                                        </button>
+                                    </div>
                                 </div>
 
+                                {/* Konfirmasi Password Baru */}
                                 <div>
                                     <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2">
                                         Konfirmasi Password Baru
                                     </label>
-                                    <input
-                                        type="password"
-                                        placeholder="Ulangi password baru"
-                                        value={
-                                            passwordData.password_confirmation
-                                        }
-                                        onChange={(e) =>
-                                            setPasswordData(
-                                                "password_confirmation",
-                                                e.target.value,
-                                            )
-                                        }
-                                        className="w-full bg-[#020b17] border border-slate-800 rounded-xl px-4 py-3.5 text-sm text-white focus:outline-none focus:border-[#ee7711] focus:ring-1 focus:ring-[#ee7711]/20 transition-all"
-                                    />
+                                    <div className="relative">
+                                        <input
+                                            type={
+                                                showConfirmPassword
+                                                    ? "text"
+                                                    : "password"
+                                            }
+                                            placeholder="Ulangi password baru"
+                                            value={
+                                                passwordData.password_confirmation
+                                            }
+                                            onChange={(e) =>
+                                                setPasswordData({
+                                                    ...passwordData,
+                                                    password_confirmation:
+                                                        e.target.value,
+                                                })
+                                            }
+                                            className="w-full bg-[#020b17] border border-slate-800 rounded-xl px-4 py-3.5 pr-12 text-sm text-white focus:outline-none focus:border-[#ee7711] focus:ring-1 focus:ring-[#ee7711]/20 transition-all"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setShowConfirmPassword(
+                                                    !showConfirmPassword,
+                                                )
+                                            }
+                                            className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#ee7711] transition-colors"
+                                        >
+                                            {showConfirmPassword ? (
+                                                <EyeOff size={18} />
+                                            ) : (
+                                                <Eye size={18} />
+                                            )}
+                                        </button>
+                                    </div>
                                 </div>
 
                                 <div className="p-4 bg-orange-500/5 border border-orange-500/10 rounded-2xl flex gap-3">
@@ -364,6 +495,8 @@ export default function Pengaturan() {
                             </div>
                         </section>
                     </div>
+
+
                 </div>
             </main>
 

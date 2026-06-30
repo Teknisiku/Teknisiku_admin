@@ -24,7 +24,18 @@ export default function Sidebar() {
         router.post("/logout");
     };
 
-    const isActive = (path) => url === path || url.startsWith(`${path}/`);
+    const isActive = (path) => {
+        if (!url) return false;
+        const currentPath = url.split('?')[0];
+        // Pastikan path diawali slash
+        const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+        const normalizedCurrent = currentPath.startsWith('/') ? currentPath : `/${currentPath}`;
+        
+        return normalizedCurrent === normalizedPath || normalizedCurrent.startsWith(`${normalizedPath}/`);
+    };
+
+    // Helper untuk menu Daftar Toko yang mencakup beberapa rute
+    const isTokoActive = isActive("/admin/daftartoko") || isActive("/admin/cabangtoko");
 
     return (
         <>
@@ -33,8 +44,12 @@ export default function Sidebar() {
             <aside className="w-64 bg-[#031225] border-r border-slate-800 flex flex-col h-screen sticky top-0 font-sans shadow-2xl z-50">
                 {/* Logo Section */}
                 <div className="p-8 mb-4 flex items-center gap-3">
-                    <div className="w-10 h-10 bg-[#ee7711] rounded-xl flex items-center justify-center font-black text-white text-xl shadow-lg shadow-orange-600/20">
-                        T
+                    <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-lg shadow-white-600/20 overflow-hidden">
+                        <img 
+                            src="/vendor/scribe/images/logo2.png" 
+                            alt="Logo TeknisiKu" 
+                            className="w-full h-full object-contain p-1.5" 
+                        />
                     </div>
                     <div>
                         <h1 className="text-white text-xl font-black tracking-tight leading-none">
@@ -118,21 +133,20 @@ export default function Sidebar() {
                     {/* Daftar Toko */}
                     <Link
                         href="/admin/daftartoko"
-                        className={`flex items-center justify-between p-4 rounded-xl transition-all duration-200 group ${isActive("/admin/daftartoko") ? "bg-[#ee7711] text-white font-bold shadow-lg shadow-orange-600/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"}`}
+                        className={`flex items-center justify-between p-4 rounded-xl transition-all duration-200 group ${isTokoActive ? "bg-[#ee7711] text-white font-bold shadow-lg shadow-orange-600/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"}`}
                     >
                         <div className="flex items-center gap-3">
                             <Store
                                 size={20}
                                 className={
-                                    isActive("/admin/daftartoko")
+                                    isTokoActive
                                         ? "text-white"
                                         : "text-slate-500 group-hover:text-orange-400"
                                 }
                             />
                             <span className="text-sm">Daftar Toko</span>
                         </div>
-                        {(isActive("/admin/daftartoko") ||
-                            isActive("/admin/cabangtoko")) && (
+                        {isTokoActive && (
                             <ChevronRight size={14} />
                         )}
                     </Link>

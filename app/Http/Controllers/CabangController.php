@@ -48,8 +48,8 @@ class CabangController extends Controller
             'nama_cabang'    => 'required|string',
             'no_telp_cabang' => 'required|string',
             'alamat_lengkap' => 'required|string',
-            'koordinat_gps'  => 'required|string',
-            'gambar'         => 'required|image|mimes:jpg,jpeg,png|max:2048',
+            'koordinat_gps'  => 'nullable|string',
+            'gambar'         => 'required|image|mimes:jpg,jpeg,png|max:10240',
         ]);
 
         $token = session('access_token');
@@ -135,6 +135,18 @@ class CabangController extends Controller
         }
 
         $response = Http::withToken($token)->delete("{$this->gatewayUrl}/{$id}");
+
+        return response()->json($response->json(), $response->status());
+    }
+
+
+    public function getDetailWithStats($id)
+    {
+        $token = session('access_token');
+        
+        // Memanggil endpoint baru yang kita buat di Express.js
+        $response = Http::withToken($token)
+            ->get("{$this->gatewayUrl}/{$id}/detail");
 
         return response()->json($response->json(), $response->status());
     }
